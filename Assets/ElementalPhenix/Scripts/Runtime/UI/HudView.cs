@@ -85,8 +85,6 @@ namespace ElementalPhenix.UI
         readonly Element _embersFull;
         readonly Element _embersLabel;
         readonly Element _guardianBanner;
-        readonly Element _gateHint;
-        float _gateHintTime;
         readonly Element _rebirthBanner;
         readonly Element _epilogue;
         float _guardianTime;
@@ -167,7 +165,6 @@ namespace ElementalPhenix.UI
             _embersFull = Solid(Palette.Hex("#FFD24D"));
             _embersLabel = Text(Lang.T("RENAISSANCE", "REBIRTH", "RENACER", "WIEDERGEBURT", "RENASCER"), TextAlign.Left, Palette.Hex("#FFD24D"), outline);
             _guardianBanner = Text(Lang.T("LE GARDIEN ATTAQUE !", "THE GUARDIAN ATTACKS!", "¡EL GUARDIÁN ATACA!", "DER WÄCHTER GREIFT AN!", "O GUARDIÃO ATACA!"), TextAlign.Center, Palette.GameOver, outline);
-            _gateHint = Text(Lang.T("PRENDS L'ORBE DE LA PORTE !", "TAKE THE GATE'S ORB!", "¡TOMA EL ORBE DE LA PUERTA!", "NIMM DIE KUGEL DES TORS!", "PEGUE O ORBE DO PORTAL!"), TextAlign.Center, Palette.GetReady, outline);
             _rebirthBanner = Text(Lang.T("RENAISSANCE !", "REBIRTH!", "¡RENACIMIENTO!", "WIEDERGEBURT!", "RENASCIMENTO!"), TextAlign.Center, Palette.Hex("#FFB02E"), outline);
             _epilogue = Text(JourneyTexts.Epilogue, TextAlign.Center, Color.white, outline);
             _powerBack = Solid(Palette.Outline);
@@ -234,9 +231,6 @@ namespace ElementalPhenix.UI
 
         /// <summary>Annonce l'arrivée du gardien du monde.</summary>
         public void ShowGuardian() => _guardianTime = 1.8f;
-
-        /// <summary>Rappelle la règle des portes d'élément (premières portes rencontrées).</summary>
-        public void ShowGateHint() => _gateHintTime = 1.8f;
 
         /// <summary>Annonce la renaissance des cendres, jusqu'au tap qui relance la partie.</summary>
         public void ShowRebirth() => _rebirthTime = 1f;
@@ -424,7 +418,6 @@ namespace ElementalPhenix.UI
         void UpdateRunExtras(GameSimulation sim, float realTime, float deltaTime, float safeTopPx, bool show)
         {
             if (_guardianTime > 0f) _guardianTime -= deltaTime;
-            if (_gateHintTime > 0f) _gateHintTime -= deltaTime;
             if (_powerTime > 0f) _powerTime -= deltaTime;
             if (sim.State != GameState.Ready) _rebirthTime = 0f;
 
@@ -494,8 +487,6 @@ namespace ElementalPhenix.UI
 
             if (_guardianTime > 0f && sim.State == GameState.Playing) Place(_guardianBanner, 144f, 150f, 2.4f, maxWidth: 264f);
             else Hide(_guardianBanner);
-            if (_gateHintTime > 0f && _guardianTime <= 0f && sim.State == GameState.Playing) Place(_gateHint, 144f, 150f, 2f, maxWidth: 264f);
-            else Hide(_gateHint);
             if (_rebirthTime > 0f && sim.State == GameState.Ready) Place(_rebirthBanner, 144f, 150f, 3f, maxWidth: 264f);
             else Hide(_rebirthBanner);
         }

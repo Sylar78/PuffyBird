@@ -26,7 +26,6 @@ namespace ElementalPhenix.Core
             {
                 BoostTime = sim.BoostTime, Factor = sim.SpeedFactor, Time = sim.Time,
                 SlowTime = sim.SlowTime, Scale = sim.TimeScale, GuideTime = sim.GuideTime, GuideTarget = sim.GuideTarget,
-                Attune = sim.Attunement,
             };
             return !Survives(sim, sim.Bird.Y, sim.Bird.Vy, 0, flap: false, start);
         }
@@ -45,9 +44,6 @@ namespace ElementalPhenix.Core
             public float Scale;
             public float GuideTime;
             public int GuideTarget;
-            /// <summary>Élément porté (orbes touchées) et emplacements d'orbes déjà consommés.</summary>
-            public PhoenixElement Attune;
-            public int TakenOrbs;
         }
 
         /// <summary>
@@ -103,19 +99,6 @@ namespace ElementalPhenix.Core
                 m.BoostTime = cfg.StarBoostDuration;
                 m.PickStep = step;
             }
-            var orbs = sim.Orbs;
-            for (int i = 0; i < orbs.Capacity; i++)
-            {
-                ref var o = ref orbs[i];
-                if (!o.Active || (m.TakenOrbs & (1 << i)) != 0) continue;
-                if (!Collision.CircleCircle(cx, cy, cfg.BirdRadius, o.X - m.Scroll, o.Y, cfg.OrbRadius)) continue;
-                for (int k = 0; k < orbs.Capacity; k++)
-                {
-                    if (orbs[k].Active && System.Math.Abs(orbs[k].X - o.X) < 1f) m.TakenOrbs |= 1 << k;
-                }
-                m.Attune = o.Kind;
-                break;
-            }
             var shots = sim.Projectiles;
             float shotScroll = m.Scroll * (1f + cfg.ProjectileSpeedRatio);
             for (int i = 0; i < shots.Capacity; i++)
@@ -129,44 +112,16 @@ namespace ElementalPhenix.Core
                 // Paire déjà traversable (étoile, feu, ombre). L'élargissement en cours est pris tel quel :
                 // l'ouverture ne fait que grandir, la prévision reste prudente.
                 if (p.Pierced) continue;
-                float top = p.BaseTop + p.ShiftAt(time, cfg) - p.Widen * 0.5f;
-                if (Collision.HitsPipe(cx, cy, cfg.BirdRadius, top, p.X - m.Scroll, cfg, p.Kind, p.Gap(cfg))) return false;
-                if (GameSimulation.HitsVeil(cx, cy, p, m.Attune, top, p.X - m.Scroll, cfg)) return false;
+                if (Collision.HitsPipe(cx, cy, cfg.BirdRadius, p.BaseTop + p.ShiftAt(time, cfg) - p.Widen * 0.5f, p.X - m.Scroll, cfg, p.Kind, p.Gap(cfg))) return false;
             }
             if (step >= Horizon) return true;
-            if (GateDoomed(sim, cfg, cx, m)) return false;
 
             // Un état déjà exploré sans succès n'a pas besoin d'être revisité. L'accélération fait
-            // partie de l'état : étoiles prises et pas de la dernière prise, comme l'élément porté et les orbes prises.
-            long key = ((long)m.TakenOrbs << 52) | ((long)m.Attune << 49) | ((long)step << 42) | ((long)m.PickStep << 34) | ((long)m.TakenStars << 30)
+            // partie de l'état : étoiles prises et pas de la dernière prise.
+            long key = ((long)step << 42) | ((long)m.PickStep << 34) | ((long)m.TakenStars << 30)
                 | ((long)(int)(y + 1000f) << 15) | (long)(int)(vy + 1000f);
             if (!Explored.Add(key)) return false;
             return Survives(sim, y, vy, step, flap: false, m) || Survives(sim, y, vy, step, flap: true, m);
-        }
-
-        /// <summary>
-        /// Une porte fermée reste devant et plus aucune orbe de son élément n'est à portée (mauvaise orbe
-        /// prise, ou orbes déjà dépassées) : la trajectoire est perdue, inutile de la prolonger jusqu'au voile.
-        /// </summary>
-        static bool GateDoomed(GameSimulation sim, GameConfig cfg, float cx, in Motion m)
-        {
-            var pipes = sim.Pipes;
-            var orbs = sim.Orbs;
-            for (int i = 0; i < pipes.Count; i++)
-            {
-                ref var p = ref pipes[i];
-                if (p.Gate == PhoenixElement.None || p.Gate == m.Attune || p.Pierced || p.Kind != PipeKind.Pair) continue;
-                if (p.X - m.Scroll + cfg.PipeWidth < cx - cfg.BirdRadius) continue;
-                bool reachable = false;
-                for (int k = 0; k < orbs.Capacity && !reachable; k++)
-                {
-                    ref var o = ref orbs[k];
-                    reachable = o.Active && (m.TakenOrbs & (1 << k)) == 0 && o.Kind == p.Gate && o.X < p.X
-                        && o.X - m.Scroll >= cx - cfg.BirdRadius - cfg.OrbRadius;
-                }
-                if (!reachable) return true;
-            }
-            return false;
         }
     }
 }

@@ -68,8 +68,7 @@ namespace ElementalPhenix.Audio
             if ((events & GameEvents.ShadowStep) != 0) Play(SoundId.Swoosh);
             if ((events & GameEvents.NearMiss) != 0) Play(SoundId.Graze);
             if ((events & (GameEvents.Milestone | GameEvents.StageCleared)) != 0) Play(SoundId.Milestone);
-            if ((events & (GameEvents.Shard | GameEvents.Attune)) != 0) Play(SoundId.Shard);
-            if ((events & GameEvents.GateOpened) != 0) Play(SoundId.Graze);
+            if ((events & GameEvents.Shard) != 0) Play(SoundId.Shard);
             if ((events & GameEvents.GuardianAttack) != 0) Play(SoundId.Swoosh);
             if ((events & GameEvents.Rebirth) != 0) Play(SoundId.Rebirth);
             if ((events & GameEvents.Guardian) != 0) Play(SoundId.Guardian);

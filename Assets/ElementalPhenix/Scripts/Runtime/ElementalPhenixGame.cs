@@ -28,8 +28,6 @@ namespace ElementalPhenix
 
         [Tooltip("Images par seconde visées sur mobile.")]
         [SerializeField] int targetFrameRate = 60;
-        /// <summary>Portes franchies (depuis le lancement) après lesquelles la règle des orbes n'est plus rappelée.</summary>
-        const int GateHintCount = 3;
 
         GameConfig _cfg;
         GameSimulation _sim;
@@ -50,12 +48,7 @@ namespace ElementalPhenix
         CurrentView _currentView;
         GuardianView _guardian;
         ElementLook _elementLook;
-        GateView _gates;
-        ElementBodyView _orbView;
         ElementBodyView _projectileView;
-        AttunementView _attunement;
-        /// <summary>Portes franchies depuis le lancement : le rappel de la règle s'arrête après quelques-unes.</summary>
-        int _gatesOpened;
         WakeTrailView _wake;
         WakesView _wakes;
         JourneyMapView _journeyMap;
@@ -136,10 +129,7 @@ namespace ElementalPhenix
             _currentView = new CurrentView(world, materials, _space, _sim.Currents.Capacity);
             _guardian = new GuardianView(world, materials, _space);
             _elementLook = new ElementLook(materials);
-            _gates = new GateView(world, _elementLook, _space);
-            _orbView = new ElementBodyView(world, _elementLook, _space, _sim.Orbs.Capacity, _cfg.OrbRadius, false, "Orbes");
             _projectileView = new ElementBodyView(world, _elementLook, _space, _sim.Projectiles.Capacity, _cfg.ProjectileRadius, true, "Projectiles");
-            _attunement = new AttunementView(world, _elementLook);
             _wake = new WakeTrailView(world, materials);
             _ui = new UiLayer(world, materials, _space);
             _hud = new HudView(_ui, materials);
@@ -648,18 +638,6 @@ namespace ElementalPhenix
                 _haptics.Play(HapticKind.Heavy);
                 if (!ReduceFlash) _cameraRig.Shake(0.03f, 0.3f);
             }
-            if ((events & GameEvents.Attune) != 0)
-            {
-                _trail.OnNearMiss(_bird.Position);
-                _haptics.Play(HapticKind.Light);
-            }
-            if ((events & GameEvents.GateOpened) != 0)
-            {
-                _gatesOpened++;
-                _trail.OnNearMiss(_bird.Position);
-                _haptics.Play(HapticKind.Medium);
-            }
-            if ((events & GameEvents.GateSpawned) != 0 && _gatesOpened < GateHintCount) _hud.ShowGateHint();
             if ((events & GameEvents.GuardianAttack) != 0) _haptics.Play(HapticKind.Light);
             if ((events & GameEvents.Guardian) != 0)
             {
@@ -783,8 +761,6 @@ namespace ElementalPhenix
             _shardView.Update(_sim.Shards, alpha, _realTime, dt, _bird.Position);
             _currentView.Update(_sim.Currents, alpha, _realTime);
             _guardian.Update(_sim, dt, _realTime);
-            _gates.Update(_sim.Pipes, _sim.Config.PipeGap, _sim.Attunement, alpha, _realTime, dt);
-            _orbView.Update(_sim.Orbs, alpha, _realTime, dt);
             _projectileView.Update(_sim.Projectiles, alpha, _realTime, dt);
             int skin = DisplayedSkin();
             if (skin != _shownSkin)
@@ -799,7 +775,6 @@ namespace ElementalPhenix
             _bird.SetBoost(_sim.State == GameState.Playing ? _sim.BoostAmount : 0f, _realTime, dt);
             _trail.Update(_sim, _bird.Position, dt, _realTime);
             _stageFx.Update(_sim, StageRuleShown, _bird.Position, dt);
-            _attunement.Update(_sim, _bird.Position, !preview, _realTime, dt);
             // Sillage : celui parcouru dans son menu (aperçu), sinon celui choisi, tant que le phénix vole.
             var state = _sim.State;
             bool flying = state == GameState.Title || state == GameState.Ready || state == GameState.Playing;

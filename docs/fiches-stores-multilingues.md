@@ -2,14 +2,14 @@
 
 Textes prêts à coller dans **App Store Connect** (Distribution > version > localisation à ajouter) et la **Play Console** (Présence sur le Store > fiche du Play Store principale > traductions). Les limites sont celles des stores : App Store, nom 30, sous-titre 30, texte promotionnel 170, mots-clés 100, description 4000 ; Google Play, titre 30, description courte 80, description complète 4000.
 
-Fiches réécrites le 20/12/2026 après le second refus App Store 4.3(a) (voir `docs/rejet-apple-4-3-second.md` dans les fichiers partagés) : la fiche s'ouvre sur ce qui n'existe que dans ce jeu, les portes d'élément et leurs orbes, le Voyage des éléments comme jeu principal et les combats de gardiens. Première version le 20/10/2026 (nom **Elemental Phenix**, phénix élémentaires, neuf mondes).
+Fiches réécrites le 20/12/2026 après le second refus App Store 4.3(a) (voir `docs/rejet-apple-4-3-second.md` dans les fichiers partagés) : la fiche s'ouvre sur ce qui n'existe que dans ce jeu : le Voyage des éléments comme jeu principal, les combats de gardiens et les pouvoirs des phénix. Les portes d'élément à orbes, retirées du jeu le même jour (trop difficiles), n'y figurent plus. Première version le 20/10/2026 (nom **Elemental Phenix**, phénix élémentaires, neuf mondes).
 
 Points à vérifier avant de coller :
 
 - Le nom reste **Elemental Phenix** dans toutes les langues. Ne jamais employer « Flappy », ni « bird », « pipes », « tap to fly » ou « medal » (vocabulaire des clones) dans le nom, le sous-titre, les mots-clés ou la description.
 - « Classement et succès Game Center » : à garder seulement une fois le classement et les succès créés (`docs/classement-en-ligne.md`). La boutique : seulement si les achats intégrés sont en place.
-- Captures, dans cet ordre : une porte d'élément fermée avec ses deux orbes devant le phénix ; la carte des neuf mondes ; un gardien qui lance ses projectiles ; le choix des phénix et de leurs pouvoirs ; un monde typé (Japon, néon, abysses). Jamais un oiseau entre deux obstacles sur fond de prairie. Les refaire dans chaque langue de téléphone donne de meilleurs résultats (touche C dans Unity).
-- Vidéo d'aperçu conseillée (15 à 30 s) : orbe prise, porte qui s'ouvre, combat de gardien, carte du Voyage.
+- Captures, dans cet ordre : un gardien qui lance ses projectiles ; la carte des neuf mondes ; un pouvoir d'élément en action (feu, ralenti, ombre) ; le choix des phénix ; un monde typé (Japon, néon, abysses). Jamais un oiseau entre deux obstacles sur fond de prairie. Les refaire dans chaque langue de téléphone donne de meilleurs résultats (touche C dans Unity).
+- Vidéo d'aperçu conseillée (15 à 30 s) : carte du Voyage, combat de gardien, pouvoir d'élément, monde typé.
 - Le jeu suit la langue du téléphone ; les langues absentes de la fiche tombent sur l'anglais.
 
 ## Français (fr-FR)
@@ -17,19 +17,16 @@ Points à vérifier avant de coller :
 ### App Store
 
 - **Nom** (16/30) : Elemental Phenix
-- **Sous-titre** (28/30) : Portes d'élément et gardiens
-- **Texte promotionnel** (128/170) : Prends l'orbe du bon élément pour ouvrir chaque porte, affronte les gardiens des 9 mondes et débloque le mode libre au 3e monde.
-- **Mots-clés** (94/100) : `phénix,éléments,portes,orbes,gardiens,voyage,mondes,pouvoirs,feu,glace,ombre,lumière,arcade,3D`
+- **Sous-titre** (28/30) : 9 mondes, gardiens, pouvoirs
+- **Texte promotionnel** (115/170) : Rallume les 9 mondes des éléments, esquive les projectiles de leurs gardiens et débloque le mode libre au 3e monde.
+- **Mots-clés** (93/100) : `phénix,éléments,gardiens,projectiles,voyage,mondes,pouvoirs,feu,glace,ombre,lumière,arcade,3D`
 
-**Description** (2036/4000, identique pour Google Play)
+**Description** (1732/4000, identique pour Google Play)
 
 ```text
-Les portes des neuf mondes sont scellées par les éléments. Seul un phénix qui porte le bon élément peut les franchir.
+Les neuf mondes se sont éteints. Seul ton phénix peut rallumer leurs éléments.
 
-Elemental Phenix est un jeu d'arcade en 3D à une touche : chaque toucher fait battre des ailes ton phénix. Avant chaque porte, deux orbes flottent, l'une en haut, l'autre en bas. Vise celle de l'élément de la porte pour le prendre, sinon le voile te barre la route.
-
-LES PORTES D'ÉLÉMENT
-Feu, Eau, Vent, Lumière et Ténèbres : chaque porte a sa couleur et son symbole. Touche la bonne orbe et la porte s'ouvre devant toi. Prends la mauvaise, et le voile t'arrête.
+Elemental Phenix est un jeu d'arcade en 3D à une touche : chaque toucher fait battre des ailes ton phénix. Traverse chaque monde, sa règle et ses obstacles, puis affronte le gardien qui le retient.
 
 LE VOYAGE DES ÉLÉMENTS
 Neuf mondes à rallumer, chacun avec sa règle et son histoire :
@@ -65,26 +62,23 @@ Aucune publicité pendant la partie. Une vidéo facultative permet de continuer 
 ### Google Play
 
 - **Titre** (16/30) : Elemental Phenix
-- **Description courte** (76/80) : Ouvre les portes d'élément et bats les gardiens de 9 mondes avec ton phénix.
+- **Description courte** (79/80) : Rallume 9 mondes et bats leurs gardiens avec ton phénix aux pouvoirs d'élément.
 
 ## Anglais (en-US)
 
 ### App Store
 
 - **Nom** (16/30) : Elemental Phenix
-- **Sous-titre** (27/30) : Element gates and guardians
-- **Texte promotionnel** (125/170) : Take the orb of the right element to open each gate, face the guardians of 9 worlds, and unlock free flight in the 3rd world.
-- **Mots-clés** (91/100) : `phoenix,elements,gates,orbs,guardians,journey,worlds,powers,fire,ice,shadow,light,arcade,3D`
+- **Sous-titre** (27/30) : 9 worlds, guardians, powers
+- **Texte promotionnel** (115/170) : Rekindle the 9 worlds of the elements, dodge their guardians' projectiles, and unlock free flight in the 3rd world.
+- **Mots-clés** (92/100) : `phoenix,elements,guardians,projectiles,journey,worlds,powers,fire,ice,shadow,light,arcade,3D`
 
-**Description** (1795/4000, identique pour Google Play)
+**Description** (1515/4000, identique pour Google Play)
 
 ```text
-The gates of the nine worlds are sealed by the elements. Only a phoenix carrying the right element can pass.
+The nine worlds have gone dark. Only your phoenix can rekindle their elements.
 
-Elemental Phenix is a one-touch 3D arcade game: every touch is a wingbeat. Before each gate, two orbs float, one high and one low. Aim for the orb that matches the gate to take its element, or the veil will stop you.
-
-ELEMENT GATES
-Fire, Water, Wind, Light and Shadow: every gate has its own color and symbol. Touch the right orb and the gate opens before you. Take the wrong one and the veil holds you back.
+Elemental Phenix is a one-touch 3D arcade game: every touch is a wingbeat. Cross each world, its rule and its obstacles, then face the guardian that holds it.
 
 JOURNEY OF THE ELEMENTS
 Nine worlds to rekindle, each with its own rule and story:
@@ -120,26 +114,23 @@ No ads during play. An optional video lets you continue a run, if you want.
 ### Google Play
 
 - **Titre** (16/30) : Elemental Phenix
-- **Description courte** (78/80) : Open the element gates and defeat the guardians of 9 worlds with your phoenix.
+- **Description courte** (73/80) : Rekindle 9 worlds and defeat their guardians with your elemental phoenix.
 
 ## Espagnol (es-ES ou es-MX)
 
 ### App Store
 
 - **Nom** (16/30) : Elemental Phenix
-- **Sous-titre** (19/30) : Puertas de elemento
-- **Texte promotionnel** (126/170) : Toma el orbe del elemento correcto para abrir cada puerta, enfréntate a los guardianes de 9 mundos y desbloquea el modo libre.
-- **Mots-clés** (94/100) : `fénix,elementos,puertas,orbes,guardianes,viaje,mundos,poderes,fuego,hielo,sombra,luz,arcade,3D`
+- **Sous-titre** (21/30) : 9 mundos y guardianes
+- **Texte promotionnel** (108/170) : Reaviva los 9 mundos de los elementos, esquiva los proyectiles de sus guardianes y desbloquea el modo libre.
+- **Mots-clés** (92/100) : `fénix,elementos,guardianes,proyectiles,viaje,mundos,poderes,fuego,hielo,sombra,luz,arcade,3D`
 
-**Description** (1945/4000, identique pour Google Play)
+**Description** (1648/4000, identique pour Google Play)
 
 ```text
-Las puertas de los nueve mundos están selladas por los elementos. Solo un fénix que lleve el elemento correcto puede cruzarlas.
+Los nueve mundos se han apagado. Solo tu fénix puede reavivar sus elementos.
 
-Elemental Phenix es un juego arcade en 3D de un solo toque: cada toque es un aleteo. Antes de cada puerta flotan dos orbes, uno arriba y otro abajo. Apunta al orbe del elemento de la puerta para tomarlo, o el velo te cerrará el paso.
-
-PUERTAS DE ELEMENTO
-Fuego, Agua, Viento, Luz y Sombra: cada puerta tiene su color y su símbolo. Toca el orbe correcto y la puerta se abre ante ti. Toma el equivocado y el velo te detiene.
+Elemental Phenix es un juego arcade en 3D de un solo toque: cada toque es un aleteo. Cruza cada mundo, su regla y sus obstáculos, y luego enfréntate al guardián que lo retiene.
 
 EL VIAJE DE LOS ELEMENTOS
 Nueve mundos que reavivar, cada uno con su regla y su historia:
@@ -175,26 +166,23 @@ Sin anuncios durante la partida. Un vídeo opcional permite continuar una partid
 ### Google Play
 
 - **Titre** (16/30) : Elemental Phenix
-- **Description courte** (79/80) : Abre las puertas de elemento y vence a los guardianes de 9 mundos con tu fénix.
+- **Description courte** (72/80) : Reaviva 9 mundos y vence a sus guardianes con tu fénix de los elementos.
 
 ## Allemand (de-DE)
 
 ### App Store
 
 - **Nom** (16/30) : Elemental Phenix
-- **Sous-titre** (23/30) : Elementtore und Wächter
-- **Texte promotionnel** (133/170) : Nimm die Kugel des richtigen Elements, um jedes Tor zu öffnen, stell dich den Wächtern von 9 Welten und schalte den freien Flug frei.
-- **Mots-clés** (90/100) : `phönix,elemente,tore,kugeln,wächter,reise,welten,kräfte,feuer,eis,schatten,licht,arcade,3D`
+- **Sous-titre** (25/30) : 9 Welten, Wächter, Kräfte
+- **Texte promotionnel** (128/170) : Entfache die 9 Welten der Elemente neu, weiche den Geschossen ihrer Wächter aus und schalte in der 3. Welt den freien Flug frei.
+- **Mots-clés** (88/100) : `phönix,elemente,wächter,geschosse,reise,welten,kräfte,feuer,eis,schatten,licht,arcade,3D`
 
-**Description** (2012/4000, identique pour Google Play)
+**Description** (1741/4000, identique pour Google Play)
 
 ```text
-Die Tore der neun Welten sind von den Elementen versiegelt. Nur ein Phönix mit dem richtigen Element kommt hindurch.
+Die neun Welten sind erloschen. Nur dein Phönix kann ihre Elemente neu entfachen.
 
-Elemental Phenix ist ein 3D-Arcadespiel mit nur einer Berührung: Jedes Tippen ist ein Flügelschlag. Vor jedem Tor schweben zwei Kugeln, eine oben, eine unten. Ziele auf die Kugel mit dem Element des Tors, sonst versperrt dir der Schleier den Weg.
-
-ELEMENTTORE
-Feuer, Wasser, Wind, Licht und Schatten: Jedes Tor hat seine Farbe und sein Symbol. Berühre die richtige Kugel und das Tor öffnet sich. Nimmst du die falsche, hält dich der Schleier auf.
+Elemental Phenix ist ein 3D-Arcadespiel mit nur einer Berührung: Jedes Tippen ist ein Flügelschlag. Durchquere jede Welt mit ihrer Regel und ihren Hindernissen und stell dich dann dem Wächter, der sie festhält.
 
 DIE REISE DER ELEMENTE
 Neun Welten, die neu entfacht werden wollen, jede mit eigener Regel und Geschichte:
@@ -230,26 +218,23 @@ Keine Werbung während des Spiels. Ein freiwilliges Video lässt dich eine Runde
 ### Google Play
 
 - **Titre** (16/30) : Elemental Phenix
-- **Description courte** (77/80) : Öffne die Elementtore und besiege die Wächter von 9 Welten mit deinem Phönix.
+- **Description courte** (72/80) : Entfache 9 Welten neu und besiege ihre Wächter mit deinem Elementphönix.
 
 ## Portugais (pt-BR ou pt-PT)
 
 ### App Store
 
 - **Nom** (16/30) : Elemental Phenix
-- **Sous-titre** (19/30) : Portais de elemento
-- **Texte promotionnel** (128/170) : Pegue o orbe do elemento certo para abrir cada portal, enfrente os guardiões de 9 mundos e desbloqueie o modo livre no 3º mundo.
-- **Mots-clés** (93/100) : `fênix,elementos,portais,orbes,guardiões,jornada,mundos,poderes,fogo,gelo,sombra,luz,arcade,3D`
+- **Sous-titre** (20/30) : 9 mundos e guardiões
+- **Texte promotionnel** (110/170) : Reacenda os 9 mundos dos elementos, desvie dos projéteis dos guardiões e desbloqueie o modo livre no 3º mundo.
+- **Mots-clés** (89/100) : `fênix,elementos,guardiões,projéteis,jornada,mundos,poderes,fogo,gelo,sombra,luz,arcade,3D`
 
-**Description** (1905/4000, identique pour Google Play)
+**Description** (1642/4000, identique pour Google Play)
 
 ```text
-Os portais dos nove mundos estão selados pelos elementos. Só uma fênix com o elemento certo consegue atravessá-los.
+Os nove mundos se apagaram. Só a sua fênix pode reacender os seus elementos.
 
-Elemental Phenix é um jogo de arcade em 3D de um toque só: cada toque é uma batida de asas. Antes de cada portal flutuam dois orbes, um em cima e outro embaixo. Mire no orbe do elemento do portal para pegá-lo, senão o véu bloqueia o caminho.
-
-PORTAIS DE ELEMENTO
-Fogo, Água, Vento, Luz e Trevas: cada portal tem sua cor e seu símbolo. Toque o orbe certo e o portal se abre. Pegue o errado e o véu segura você.
+Elemental Phenix é um jogo de arcade em 3D de um toque só: cada toque é uma batida de asas. Atravesse cada mundo, sua regra e seus obstáculos, e depois enfrente o guardião que o prende.
 
 A JORNADA DOS ELEMENTOS
 Nove mundos para reacender, cada um com sua regra e sua história:
@@ -285,4 +270,4 @@ Sem anúncios durante a partida. Um vídeo opcional permite continuar uma partid
 ### Google Play
 
 - **Titre** (16/30) : Elemental Phenix
-- **Description courte** (75/80) : Abra os portais de elemento e vença os guardiões de 9 mundos com sua fênix.
+- **Description courte** (67/80) : Reacenda 9 mundos e vença os guardiões com sua fênix dos elementos.

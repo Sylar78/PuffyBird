@@ -4,8 +4,7 @@ using UnityEngine;
 namespace ElementalPhenix.Rendering
 {
     /// <summary>
-    /// Formes et matériaux des cinq éléments, partagés par les orbes, les portes, les projectiles du
-    /// gardien et l'élément porté par le phénix. Chaque élément a sa couleur et sa silhouette
+    /// Formes et matériaux des cinq éléments, utilisés par les projectiles du gardien. Chaque élément a sa couleur et sa silhouette
     /// (flamme, cristal, lame de vent, étoile, épines), pour rester lisible sans distinguer les
     /// couleurs. Maillages de rayon 1, mis à l'échelle par les vues. Créé au chargement.
     /// </summary>

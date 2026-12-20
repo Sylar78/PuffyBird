@@ -83,14 +83,8 @@ namespace ElementalPhenix.Core
         ElementPower = 1 << 18,
         /// <summary>Pas de l'ombre : le phénix a touché l'obstacle visé et réapparaît au milieu de l'ouverture.</summary>
         ShadowStep = 1 << 19,
-        /// <summary>Le phénix a touché une orbe : il prend son élément (<see cref="GameSimulation.Attunement"/>).</summary>
-        Attune = 1 << 20,
-        /// <summary>Le phénix a franchi une porte d'élément ouverte par son élément.</summary>
-        GateOpened = 1 << 21,
         /// <summary>Le gardien vient de lancer un projectile.</summary>
-        GuardianAttack = 1 << 22,
-        /// <summary>Une porte d'élément et ses orbes viennent d'apparaître.</summary>
-        GateSpawned = 1 << 23,
+        GuardianAttack = 1 << 20,
     }
 
     public static class Medals

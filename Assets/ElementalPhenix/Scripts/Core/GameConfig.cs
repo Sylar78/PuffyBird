@@ -121,21 +121,6 @@ namespace ElementalPhenix.Core
         /// <summary>Écart du haut des ouvertures du gardien par rapport au milieu de la plage (§7.2).</summary>
         public float GuardianStep = 55f;
 
-        // Portes d'élément (cœur du jeu depuis le 20/12/2026) : certaines ouvertures sont scellées par un
-        // voile d'élément. Juste avant, deux orbes flottent, une en haut et une en bas ; le phénix prend
-        // l'élément de l'orbe touchée, et seul l'élément de la porte l'ouvre. Sinon le voile arrête le phénix
-        // comme un obstacle. Toujours une seule touche : il faut viser la bonne orbe.
-        /// <summary>Rang de la première paire qui peut être une porte (0 = la première paire).</summary>
-        public int GateFirstPair = 2;
-        public float GateChance = 0.35f;
-        public float OrbRadius = 10f;
-        /// <summary>Écart vertical de chaque orbe par rapport au milieu des deux ouvertures voisines.</summary>
-        public float OrbSpread = 26f;
-        /// <summary>Écart maximal entre les hauts des deux ouvertures autour d'une porte : le choix de l'orbe reste jouable.</summary>
-        public float GateMaxStep = 70f;
-        public float OrbMarginTop = 24f;
-        public float OrbMarginGround = 30f;
-
         // Combat du gardien (Voyage) : pendant ses paires, le gardien lance un projectile d'élément par
         // intervalle. Le projectile file vers la gauche plus vite que le décor et croise le phénix au
         // milieu de l'intervalle : il faut passer au-dessus ou en dessous.
@@ -218,7 +203,7 @@ namespace ElementalPhenix.Core
             new JourneyStage(Theme.Night, 12, StageRule.MoreStars) { Guardian = GuardianPattern.Dive, StarChance = 0.45f, StarFirstPair = 1 },
             new JourneyStage(Theme.City, 12, StageRule.DenseTraffic) { Guardian = GuardianPattern.Zigzag, SpacingScale = 0.8f, GapScale = 1.1f },
             new JourneyStage(Theme.Japan, 15, StageRule.NarrowGates) { Guardian = GuardianPattern.Climb, GapScale = 0.86f, SpacingScale = 1.2f },
-            new JourneyStage(Theme.Storm, 15, StageRule.Gusts) { Guardian = GuardianPattern.Zigzag, GustAcceleration = 260f, GustPeriod = 2.4f },
+            new JourneyStage(Theme.Storm, 15, StageRule.Gusts) { Guardian = GuardianPattern.Zigzag, GustAcceleration = 150f, GustPeriod = 2.8f },
             new JourneyStage(Theme.Snow, 15, StageRule.FrozenWings) { Guardian = GuardianPattern.Dive, GravityScale = 1.18f },
             new JourneyStage(Theme.Jungle, 18, StageRule.WildRush) { Guardian = GuardianPattern.Climb, ScrollScale = 1.15f },
             new JourneyStage(Theme.Sky, 18, StageRule.LightAir) { Guardian = GuardianPattern.Zigzag, GravityScale = 0.75f, FlapScale = 0.85f, MaxFallScale = 0.8f },

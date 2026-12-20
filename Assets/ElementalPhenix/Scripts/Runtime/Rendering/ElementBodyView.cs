@@ -5,11 +5,10 @@ using UnityEngine.Rendering;
 namespace ElementalPhenix.Rendering
 {
     /// <summary>
-    /// Orbes d'élément et projectiles du gardien : une silhouette d'élément (<see cref="ElementLook"/>)
-    /// par emplacement de la <see cref="StarField"/>, créée au chargement, dont le maillage et le
-    /// matériau changent selon <see cref="Star.Kind"/>. Les orbes apparaissent en grossissant et
-    /// pulsent sur place (aucun flottement : leur position est celle de la hitbox, le choix doit être net).
-    /// Les projectiles tournent sur eux-mêmes et traînent une comète derrière eux. La hitbox reste le
+    /// Projectiles du gardien : une silhouette d'élément (<see cref="ElementLook"/>) par emplacement
+    /// de la <see cref="StarField"/>, créée au chargement, dont le maillage et le matériau changent
+    /// selon <see cref="Star.Kind"/>. Ils apparaissent en grossissant, tournent sur eux-mêmes et
+    /// traînent une comète derrière eux (sans comète : pulsation sur place). La hitbox reste le
     /// cercle de la simulation.
     /// </summary>
     public sealed class ElementBodyView
@@ -29,7 +28,7 @@ namespace ElementalPhenix.Rendering
         readonly float[] _age;
 
         /// <param name="radius">Rayon de la hitbox en px logiques.</param>
-        /// <param name="projectile">Vrai : projectile du gardien (rotation et comète), faux : orbe.</param>
+        /// <param name="projectile">Vrai : projectile du gardien (rotation et comète), faux : pulsation sur place.</param>
         public ElementBodyView(Transform parent, ElementLook look, WorldSpace space, int capacity, float radius, bool projectile, string name)
         {
             _space = space;

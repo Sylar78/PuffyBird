@@ -8,13 +8,13 @@ namespace ElementalPhenix.Core
         public float X;
         public float PrevX;
         public float Y;
-        /// <summary>Élément de l'objet (orbes, projectiles), <see cref="PhoenixElement.None"/> sinon.</summary>
+        /// <summary>Élément de l'objet (projectiles du gardien), <see cref="PhoenixElement.None"/> sinon.</summary>
         public PhoenixElement Kind;
     }
 
     /// <summary>
     /// Objets ponctuels qui défilent avec les tuyaux, dans un tableau de taille fixe (aucune
-    /// allocation en jeu) : étoiles de vitesse, éclats d'élément, courants, orbes et projectiles.
+    /// allocation en jeu) : étoiles de vitesse, éclats d'élément, courants et projectiles du gardien.
     /// </summary>
     public sealed class StarField
     {

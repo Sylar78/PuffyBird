@@ -11,7 +11,7 @@ namespace ElementalPhenix.Rendering
             return ColorUtility.TryParseHtmlString(hex, out var c) ? c : Color.magenta;
         }
 
-        /// <summary>Couleur d'un élément : pouvoir, orbes, portes, projectiles et jauge.</summary>
+        /// <summary>Couleur d'un élément : pouvoir, projectiles du gardien et jauge.</summary>
         public static Color ElementTint(PhoenixElement element)
         {
             switch (element)
