@@ -26,6 +26,11 @@ namespace ElementalPhenix.Core
         readonly StarField _stars = new StarField(4);
         readonly StarField _shards = new StarField(4);
         readonly StarField _currents = new StarField(4);
+        // Orbes d'élément (deux par porte) et projectiles du gardien.
+        readonly StarField _orbs = new StarField(6);
+        readonly StarField _projectiles = new StarField(4);
+        // Portes d'élément et projectiles : quatrième générateur, pour garder les suites des autres.
+        readonly Rng _gateRng;
         readonly Bird _bird = new Bird();
         readonly bool _bestReadable;
 
@@ -48,6 +53,8 @@ namespace ElementalPhenix.Core
         float _guideTime;
         int _guideTarget = -1;
         int _lightPending;
+        // Élément qu'aura le phénix s'il prend les bonnes orbes : la prochaine porte en demande un autre.
+        PhoenixElement _plannedAttune;
         GameEvents _events;
 
         public GameSimulation(GameConfig cfg, IScoreStorage storage, uint seed, bool startOnTitle = true)
@@ -60,6 +67,7 @@ namespace ElementalPhenix.Core
             _rng = new Rng(seed);
             _bonusRng = new Rng(seed ^ 0x9E3779B9u);
             _lootRng = new Rng(seed ^ 0x85EBCA6Bu);
+            _gateRng = new Rng(seed ^ 0xC2B2AE35u);
             _bestReadable = _storage.TryReadBest(out int best);
             Best = _bestReadable ? Math.Max(0, best) : 0;
             ResetRun();
@@ -99,6 +107,15 @@ namespace ElementalPhenix.Core
         public StarField Shards => _shards;
         /// <summary>Courants ascendants (Voyage, abysses) : colonnes de demi-largeur <see cref="GameConfig.CurrentHalfWidth"/> ; Y est inutilisé.</summary>
         public StarField Currents => _currents;
+        /// <summary>Orbes d'élément (rayon <see cref="GameConfig.OrbRadius"/>), deux avant chaque porte ; <see cref="Star.Kind"/> : l'élément.</summary>
+        public StarField Orbs => _orbs;
+        /// <summary>Projectiles du gardien (rayon <see cref="GameConfig.ProjectileRadius"/>), plus rapides que le décor.</summary>
+        public StarField Projectiles => _projectiles;
+        /// <summary>
+        /// Élément porté par le phénix : le sien au départ, puis celui de la dernière orbe touchée. Seules les
+        /// portes de cet élément le laissent passer.
+        /// </summary>
+        public PhoenixElement Attunement { get; private set; }
         /// <summary>Éclats ramassés pendant la partie en cours.</summary>
         public int ShardsThisRun { get; private set; }
         /// <summary>Braises de la jauge de renaissance (0 à <see cref="GameConfig.RebirthCost"/>).</summary>
@@ -237,6 +254,9 @@ namespace ElementalPhenix.Core
             _stars.Clear();
             _shards.Clear();
             _currents.Clear();
+            _orbs.Clear();
+            _projectiles.Clear();
+            _plannedAttune = Attunement;
             _boostTime = 0f;
             _speedFactor = 1f;
             StopPowers();
@@ -327,6 +347,8 @@ namespace ElementalPhenix.Core
             _bird.PrevY = _bird.Y;
             _pipes.SavePrevious();
             _stars.SavePrevious();
+            _orbs.SavePrevious();
+            _projectiles.SavePrevious();
 
             // En pause, tout est figé, sauf le fondu d'un retour à l'accueil.
             if (State == GameState.Paused && !IsFadingOut) return;
@@ -419,6 +441,8 @@ namespace ElementalPhenix.Core
                 AddCharge(_cfg.PowerChargePerShard);
                 _events |= GameEvents.Shard;
             }
+            TakeOrbs(cx, cy);
+            if (HitByProjectile(cx, cy)) return;
             for (int i = 0; i < _pipes.Count; i++)
             {
                 ref var p = ref _pipes[i];
@@ -438,6 +462,7 @@ namespace ElementalPhenix.Core
                             _clearTime = 0f;
                             _boostTime = 0f;
                             StopPowers();
+                            _projectiles.Clear();
                             _events |= GameEvents.StageCleared;
                             return;
                         }
@@ -449,7 +474,8 @@ namespace ElementalPhenix.Core
                     }
                 }
                 if (p.Pierced) continue;
-                if (Collision.HitsPipe(cx, cy, _cfg.BirdRadius, p.OpeningTop, p.X, _cfg, p.Kind, p.Gap(_cfg)))
+                if (Collision.HitsPipe(cx, cy, _cfg.BirdRadius, p.OpeningTop, p.X, _cfg, p.Kind, p.Gap(_cfg))
+                    || HitsVeil(cx, cy, p, Attunement, p.OpeningTop, p.X, _cfg))
                 {
                     if (p.ShadowGuard)
                     {
@@ -477,6 +503,11 @@ namespace ElementalPhenix.Core
                     HitPipeId = p.Id;
                     Die(false);
                     return;
+                }
+                if (p.Gate != PhoenixElement.None && !p.GatePassed && cx - _cfg.BirdRadius >= p.X + _cfg.PipeWidth)
+                {
+                    p.GatePassed = true;
+                    _events |= GameEvents.GateOpened;
                 }
                 if (p.GrazeReported) continue;
                 // Frôlement : tuyau approché à moins de NearMissDistance pendant la traversée, signalé
@@ -530,6 +561,7 @@ namespace ElementalPhenix.Core
                 _rng.Reseed(_dailySeed);
                 _bonusRng.Reseed(_dailySeed ^ 0x9E3779B9u);
                 _lootRng.Reseed(_dailySeed ^ 0x85EBCA6Bu);
+                _gateRng.Reseed(_dailySeed ^ 0xC2B2AE35u);
             }
             _rng.Range(0, 2);
             BirdColor = _cfg.BirdColor;
@@ -540,6 +572,10 @@ namespace ElementalPhenix.Core
             _stars.Clear();
             _shards.Clear();
             _currents.Clear();
+            _orbs.Clear();
+            _projectiles.Clear();
+            Attunement = Element;
+            _plannedAttune = Element;
             _pairsSpawned = 0;
             ShardsThisRun = 0;
             Embers = 0;
@@ -581,6 +617,12 @@ namespace ElementalPhenix.Core
                     BeginTransition();
                     break;
                 case GameState.Ready:
+                    // Le phénix a pu être changé dans le menu depuis la remise à zéro (jamais après une seconde chance).
+                    if (_pipes.Count == 0 && Score == 0)
+                    {
+                        Attunement = Element;
+                        _plannedAttune = Element;
+                    }
                     SetState(GameState.Playing);
                     _events |= GameEvents.RunStarted;
                     _pipes.SpawnRandom(_cfg.FirstPipeX, _rng, _cfg);
@@ -655,18 +697,27 @@ namespace ElementalPhenix.Core
                 last.PrevShift = last.Shift;
             }
             // Entre cette paire et la précédente : une étoile, sinon un courant, sinon un éclat (au plus un).
+            // Les tirages ont toujours lieu, pour garder les suites des extensions à graine égale ; mais
+            // l'intervalle d'une porte (ses orbes) ou d'un gardien (son projectile) ne reçoit rien d'autre.
             if (_pipes.Count >= 2)
             {
                 ref var prev = ref _pipes[_pipes.Count - 2];
                 float x = (prev.X + _cfg.PipeWidth + last.X) * 0.5f;
                 float middle = (prev.BaseTop + last.BaseTop + _cfg.PipeGap) * 0.5f;
+                bool gate = guardianStep < 0 && index >= _cfg.GateFirstPair && last.Kind == PipeKind.Pair && prev.Kind == PipeKind.Pair
+                    && last.MoveAmplitude == 0f && prev.MoveAmplitude == 0f && last.SpacingBefore <= _cfg.PipeSpacing + 0.5f && Math.Abs(last.BaseTop - prev.BaseTop) <= _cfg.GateMaxStep
+                    && _cfg.GateChance > 0f && _gateRng.NextFloat() < _cfg.GateChance;
+                bool free = !gate && guardianStep < 0;
+                if (gate) SpawnGate(ref last, x, middle);
+                else if (guardianStep >= 0) SpawnProjectile(x, middle);
                 if (index >= _cfg.StarFirstPair && _bonusRng.NextFloat() < _cfg.StarChance)
                 {
-                    _stars.Spawn(x, middle + (_bonusRng.NextFloat() * 2f - 1f) * _cfg.StarJitter);
+                    float y = middle + (_bonusRng.NextFloat() * 2f - 1f) * _cfg.StarJitter;
+                    if (free) _stars.Spawn(x, y);
                 }
                 else if (_cfg.CurrentChance > 0f && index >= _cfg.CurrentFirstPair && _lootRng.NextFloat() < _cfg.CurrentChance)
                 {
-                    _currents.Spawn(x, 0f);
+                    if (free) _currents.Spawn(x, 0f);
                 }
                 else if (index >= _cfg.ShardFirstPair && _lootRng.NextFloat() < _cfg.ShardChance)
                 {
@@ -674,7 +725,7 @@ namespace ElementalPhenix.Core
                     float side = _lootRng.NextFloat() < 0.5f ? -1f : 1f;
                     float y = middle + side * _cfg.ShardSpread * (0.5f + 0.5f * _lootRng.NextFloat());
                     y = Math.Max(_cfg.ShardMarginTop, Math.Min(_cfg.GroundY - _cfg.ShardMarginGround, y));
-                    _shards.Spawn(x, y);
+                    if (free) _shards.Spawn(x, y);
                 }
             }
             // Révélation : les paires que la lumière n'a pas encore pu écarter (elles n'existaient pas).
@@ -685,6 +736,109 @@ namespace ElementalPhenix.Core
             }
             if (guardianStep < 0 && index >= _cfg.BreatherFromPair && _bonusRng.NextFloat() < _cfg.BreatherChance) spacing = _cfg.BreatherSpacing;
             _pipes.NextSpacing = spacing;
+        }
+
+        /// <summary>
+        /// Scelle l'ouverture de <paramref name="gate"/> par un voile d'un élément différent de celui que le
+        /// phénix aura en arrivant, et place deux orbes au milieu de l'intervalle, une en haut et une en bas :
+        /// celle de l'élément de la porte et une autre, dans un ordre tiré au hasard.
+        /// </summary>
+        void SpawnGate(ref PipePair gate, float x, float middle)
+        {
+            gate.Gate = OtherElement(_plannedAttune);
+            _plannedAttune = gate.Gate;
+            var decoy = OtherElement(gate.Gate);
+            bool rightOnTop = _gateRng.NextFloat() < 0.5f;
+            float top = Math.Max(_cfg.OrbMarginTop, middle - _cfg.OrbSpread);
+            float bottom = Math.Min(_cfg.GroundY - _cfg.OrbMarginGround, middle + _cfg.OrbSpread);
+            _orbs.Spawn(x, top, rightOnTop ? gate.Gate : decoy);
+            _orbs.Spawn(x, bottom, rightOnTop ? decoy : gate.Gate);
+            _events |= GameEvents.GateSpawned;
+        }
+
+        /// <summary>Un élément tiré parmi les cinq, différent de <paramref name="not"/>.</summary>
+        PhoenixElement OtherElement(PhoenixElement not)
+        {
+            const int count = 5;
+            int skip = not == PhoenixElement.None ? -1 : (int)not - 1;
+            int k = _gateRng.Range(0, skip < 0 ? count - 1 : count - 2);
+            if (skip >= 0 && k >= skip) k++;
+            return (PhoenixElement)(k + 1);
+        }
+
+        /// <summary>
+        /// Projectile du gardien : lancé loin à droite et plus rapide que le décor, il croise le phénix au
+        /// moment où le milieu de l'intervalle passe devant lui, à la hauteur du milieu des ouvertures.
+        /// </summary>
+        void SpawnProjectile(float x, float middle)
+        {
+            float cx = _cfg.BirdCenterX;
+            float x0 = cx + (1f + _cfg.ProjectileSpeedRatio) * (x - cx);
+            float y = middle + (_gateRng.NextFloat() * 2f - 1f) * _cfg.ProjectileJitter;
+            _projectiles.Spawn(x0, y, GuardianElement(JourneyStage));
+            _events |= GameEvents.GuardianAttack;
+        }
+
+        /// <summary>Élément des projectiles du gardien de l'étape <paramref name="stage"/> (un par monde, en boucle).</summary>
+        public static PhoenixElement GuardianElement(int stage)
+        {
+            switch (stage % 5)
+            {
+                case 0: return PhoenixElement.Light;
+                case 1: return PhoenixElement.Shadow;
+                case 2: return PhoenixElement.Fire;
+                case 3: return PhoenixElement.Wind;
+                default: return PhoenixElement.Water;
+            }
+        }
+
+        /// <summary>Le phénix prend l'élément de l'orbe touchée ; sa voisine disparaît avec elle (le choix est fait).</summary>
+        void TakeOrbs(float cx, float cy)
+        {
+            for (int i = 0; i < _orbs.Capacity; i++)
+            {
+                ref var orb = ref _orbs[i];
+                if (!orb.Active || !Collision.CircleCircle(cx, cy, _cfg.BirdRadius, orb.X, orb.Y, _cfg.OrbRadius)) continue;
+                float x = orb.X;
+                for (int k = 0; k < _orbs.Capacity; k++)
+                {
+                    if (_orbs[k].Active && Math.Abs(_orbs[k].X - x) < 1f) _orbs[k].Active = false;
+                }
+                Attunement = orb.Kind;
+                _events |= GameEvents.Attune;
+                return;
+            }
+        }
+
+        /// <summary>Un projectile touche le phénix : l'étoile le protège une fois, sinon la partie s'arrête.</summary>
+        bool HitByProjectile(float cx, float cy)
+        {
+            for (int i = 0; i < _projectiles.Capacity; i++)
+            {
+                ref var shot = ref _projectiles[i];
+                if (!shot.Active || !Collision.CircleCircle(cx, cy, _cfg.BirdRadius, shot.X, shot.Y, _cfg.ProjectileRadius)) continue;
+                shot.Active = false;
+                if (_boostTime > 0f)
+                {
+                    _boostTime = 0f;
+                    _events |= GameEvents.StarShield;
+                    continue;
+                }
+                HitPipeId = -1;
+                Die(false);
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Le voile d'une porte fermée arrête le phénix : il remplit l'ouverture (haut <paramref name="openingTop"/>,
+        /// bord gauche <paramref name="x"/>) tant que <paramref name="attunement"/> n'est pas l'élément de la porte.
+        /// </summary>
+        public static bool HitsVeil(float cx, float cy, in PipePair p, PhoenixElement attunement, float openingTop, float x, GameConfig cfg)
+        {
+            if (p.Gate == PhoenixElement.None || p.Gate == attunement || p.Kind != PipeKind.Pair) return false;
+            return Collision.CircleRect(cx, cy, cfg.BirdRadius, x, openingTop, cfg.PipeWidth, p.Gap(cfg));
         }
 
         /// <summary>
@@ -740,6 +894,8 @@ namespace ElementalPhenix.Core
             _stars.Advance(dx, _cfg, _viewMargin);
             _shards.Advance(dx, _cfg, _viewMargin, _cfg.ShardRadius);
             _currents.Advance(dx, _cfg, _viewMargin, _cfg.CurrentHalfWidth);
+            _orbs.Advance(dx, _cfg, _viewMargin, _cfg.OrbRadius);
+            _projectiles.Advance(dx * (1f + _cfg.ProjectileSpeedRatio), _cfg, _viewMargin, _cfg.ProjectileRadius);
         }
 
         /// <summary>

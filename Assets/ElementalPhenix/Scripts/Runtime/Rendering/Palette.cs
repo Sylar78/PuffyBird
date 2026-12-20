@@ -11,6 +11,20 @@ namespace ElementalPhenix.Rendering
             return ColorUtility.TryParseHtmlString(hex, out var c) ? c : Color.magenta;
         }
 
+        /// <summary>Couleur d'un élément : pouvoir, orbes, portes, projectiles et jauge.</summary>
+        public static Color ElementTint(PhoenixElement element)
+        {
+            switch (element)
+            {
+                case PhoenixElement.Fire: return Hex("#FF7A1A");
+                case PhoenixElement.Water: return Hex("#5CC8FF");
+                case PhoenixElement.Wind: return Hex("#7CF0B4");
+                case PhoenixElement.Light: return Hex("#FFE38A");
+                case PhoenixElement.Shadow: return Hex("#B07CFF");
+                default: return Color.white;
+            }
+        }
+
         public struct BirdColors
         {
             public Color Body;

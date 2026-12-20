@@ -28,6 +28,8 @@ namespace ElementalPhenix
 
         [Tooltip("Images par seconde visées sur mobile.")]
         [SerializeField] int targetFrameRate = 60;
+        /// <summary>Portes franchies (depuis le lancement) après lesquelles la règle des orbes n'est plus rappelée.</summary>
+        const int GateHintCount = 3;
 
         GameConfig _cfg;
         GameSimulation _sim;
@@ -47,6 +49,13 @@ namespace ElementalPhenix
         ShardView _shardView;
         CurrentView _currentView;
         GuardianView _guardian;
+        ElementLook _elementLook;
+        GateView _gates;
+        ElementBodyView _orbView;
+        ElementBodyView _projectileView;
+        AttunementView _attunement;
+        /// <summary>Portes franchies depuis le lancement : le rappel de la règle s'arrête après quelques-unes.</summary>
+        int _gatesOpened;
         WakeTrailView _wake;
         WakesView _wakes;
         JourneyMapView _journeyMap;
@@ -126,6 +135,11 @@ namespace ElementalPhenix
             _shardView = new ShardView(world, materials, _space, _sim.Shards.Capacity);
             _currentView = new CurrentView(world, materials, _space, _sim.Currents.Capacity);
             _guardian = new GuardianView(world, materials, _space);
+            _elementLook = new ElementLook(materials);
+            _gates = new GateView(world, _elementLook, _space);
+            _orbView = new ElementBodyView(world, _elementLook, _space, _sim.Orbs.Capacity, _cfg.OrbRadius, false, "Orbes");
+            _projectileView = new ElementBodyView(world, _elementLook, _space, _sim.Projectiles.Capacity, _cfg.ProjectileRadius, true, "Projectiles");
+            _attunement = new AttunementView(world, _elementLook);
             _wake = new WakeTrailView(world, materials);
             _ui = new UiLayer(world, materials, _space);
             _hud = new HudView(_ui, materials);
@@ -139,6 +153,7 @@ namespace ElementalPhenix
             _journeyMap = new JourneyMapView(_ui);
             _menu.JourneyMap = _journeyMap;
             _menu.JourneyCleared = () => Mathf.Min(_prefs.JourneyCleared, _cfg.Journey.Length);
+            _menu.FreeModeUnlocked = () => FreeModeUnlocked;
             _menu.ShardCount = () => _prefs.Shards + _pendingShards;
             if (PrivacyConsentNeeded)
             {
@@ -212,13 +227,13 @@ namespace ElementalPhenix
             bool waitingAd = _continueWait > 0f;
             if (!_menu.IsOpen && !waitingAd)
             {
-                for (int i = 0; i < input.Presses; i++) _sim.Press();
+                for (int i = 0; i < input.Presses; i++) PressGame();
             }
             for (int i = 0; i < input.Taps; i++)
             {
                 var action = _ui.HitTest(_cameraRig.ScreenToLogical(_input.TapPosition(i)));
                 if (action != UiAction.None) OnUiAction(action);
-                else if (!_menu.IsOpen && !waitingAd) _sim.Press();
+                else if (!_menu.IsOpen && !waitingAd) PressGame();
             }
             UpdateContinue(dt);
 
@@ -303,7 +318,9 @@ namespace ElementalPhenix
                     Application.OpenURL(AdServices.PrivacyPolicyUrl);
                     break;
                 case UiAction.PlayDaily:
-                    _sim.StartDaily(DailyChallenge.SeedForDay(Today));
+                    // Verrouillé : le défi attend la fin du 3e monde, la carte du Voyage s'ouvre à la place.
+                    if (FreeModeUnlocked) _sim.StartDaily(DailyChallenge.SeedForDay(Today));
+                    else _menu.Open(MenuScreen.Journey);
                     break;
                 case UiAction.PlayJourney:
                     _menu.Open(MenuScreen.Journey);
@@ -553,6 +570,22 @@ namespace ElementalPhenix
             return IsSkinUnlocked(selected) ? selected : 0;
         }
 
+        /// <summary>
+        /// Le Voyage est le jeu principal : le mode libre (tap sur l'écran titre) et le défi du jour se
+        /// débloquent après <see cref="GameConfig.FreeModeUnlockStage"/> mondes réussis.
+        /// </summary>
+        bool FreeModeUnlocked => _prefs.JourneyCleared >= _cfg.FreeModeUnlockStage;
+
+        /// <summary>
+        /// Tap destiné au jeu. Sur l'écran titre, tant que le mode libre est verrouillé, il ouvre la carte
+        /// du Voyage au lieu de lancer une partie libre.
+        /// </summary>
+        void PressGame()
+        {
+            if (_sim.State == GameState.Title && !_sim.IsFadingOut && !FreeModeUnlocked) _menu.Open(MenuScreen.Journey);
+            else _sim.Press();
+        }
+
         /// <summary>Étape du Voyage proposée sur l'écran titre : la première non réussie, ou la première une fois le Voyage terminé.</summary>
         int NextJourneyStage() => _prefs.JourneyCleared >= _cfg.Journey.Length ? 0 : _prefs.JourneyCleared;
 
@@ -615,6 +648,19 @@ namespace ElementalPhenix
                 _haptics.Play(HapticKind.Heavy);
                 if (!ReduceFlash) _cameraRig.Shake(0.03f, 0.3f);
             }
+            if ((events & GameEvents.Attune) != 0)
+            {
+                _trail.OnNearMiss(_bird.Position);
+                _haptics.Play(HapticKind.Light);
+            }
+            if ((events & GameEvents.GateOpened) != 0)
+            {
+                _gatesOpened++;
+                _trail.OnNearMiss(_bird.Position);
+                _haptics.Play(HapticKind.Medium);
+            }
+            if ((events & GameEvents.GateSpawned) != 0 && _gatesOpened < GateHintCount) _hud.ShowGateHint();
+            if ((events & GameEvents.GuardianAttack) != 0) _haptics.Play(HapticKind.Light);
             if ((events & GameEvents.Guardian) != 0)
             {
                 _hud.ShowGuardian();
@@ -737,6 +783,9 @@ namespace ElementalPhenix
             _shardView.Update(_sim.Shards, alpha, _realTime, dt, _bird.Position);
             _currentView.Update(_sim.Currents, alpha, _realTime);
             _guardian.Update(_sim, dt, _realTime);
+            _gates.Update(_sim.Pipes, _sim.Config.PipeGap, _sim.Attunement, alpha, _realTime, dt);
+            _orbView.Update(_sim.Orbs, alpha, _realTime, dt);
+            _projectileView.Update(_sim.Projectiles, alpha, _realTime, dt);
             int skin = DisplayedSkin();
             if (skin != _shownSkin)
             {
@@ -750,6 +799,7 @@ namespace ElementalPhenix
             _bird.SetBoost(_sim.State == GameState.Playing ? _sim.BoostAmount : 0f, _realTime, dt);
             _trail.Update(_sim, _bird.Position, dt, _realTime);
             _stageFx.Update(_sim, StageRuleShown, _bird.Position, dt);
+            _attunement.Update(_sim, _bird.Position, !preview, _realTime, dt);
             // Sillage : celui parcouru dans son menu (aperçu), sinon celui choisi, tant que le phénix vole.
             var state = _sim.State;
             bool flying = state == GameState.Title || state == GameState.Ready || state == GameState.Playing;

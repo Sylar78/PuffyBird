@@ -121,6 +121,33 @@ namespace ElementalPhenix.Core
         /// <summary>Écart du haut des ouvertures du gardien par rapport au milieu de la plage (§7.2).</summary>
         public float GuardianStep = 55f;
 
+        // Portes d'élément (cœur du jeu depuis le 20/12/2026) : certaines ouvertures sont scellées par un
+        // voile d'élément. Juste avant, deux orbes flottent, une en haut et une en bas ; le phénix prend
+        // l'élément de l'orbe touchée, et seul l'élément de la porte l'ouvre. Sinon le voile arrête le phénix
+        // comme un obstacle. Toujours une seule touche : il faut viser la bonne orbe.
+        /// <summary>Rang de la première paire qui peut être une porte (0 = la première paire).</summary>
+        public int GateFirstPair = 2;
+        public float GateChance = 0.35f;
+        public float OrbRadius = 10f;
+        /// <summary>Écart vertical de chaque orbe par rapport au milieu des deux ouvertures voisines.</summary>
+        public float OrbSpread = 26f;
+        /// <summary>Écart maximal entre les hauts des deux ouvertures autour d'une porte : le choix de l'orbe reste jouable.</summary>
+        public float GateMaxStep = 70f;
+        public float OrbMarginTop = 24f;
+        public float OrbMarginGround = 30f;
+
+        // Combat du gardien (Voyage) : pendant ses paires, le gardien lance un projectile d'élément par
+        // intervalle. Le projectile file vers la gauche plus vite que le décor et croise le phénix au
+        // milieu de l'intervalle : il faut passer au-dessus ou en dessous.
+        /// <summary>Vitesse du projectile par rapport au décor, en fraction du défilement.</summary>
+        public float ProjectileSpeedRatio = 0.75f;
+        public float ProjectileRadius = 8f;
+        /// <summary>Écart vertical tiré du projectile autour du milieu de l'intervalle.</summary>
+        public float ProjectileJitter = 14f;
+
+        /// <summary>Étapes du Voyage à réussir pour débloquer le mode libre et le défi du jour.</summary>
+        public int FreeModeUnlockStage = 3;
+
         // Pouvoirs d'élément (ElementPowers) : la jauge se remplit avec les points et les éclats ; pleine,
         // le pouvoir du phénix se déclenche dès que le prochain obstacle est à moins de PowerTriggerDistance
         // (bord gauche de l'obstacle moins centre du phénix). Sans phénix (PhoenixElement.None), rien ne change.

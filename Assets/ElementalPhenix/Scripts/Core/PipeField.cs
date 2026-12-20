@@ -47,6 +47,10 @@ namespace ElementalPhenix.Core
         public bool Burned;
         /// <summary>Pas de l'ombre armé contre cette paire : au contact, le phénix réapparaît au milieu de l'ouverture.</summary>
         public bool ShadowGuard;
+        /// <summary>Porte d'élément : l'ouverture est scellée par un voile que seul cet élément ouvre (<see cref="PhoenixElement.None"/> : ouverture libre).</summary>
+        public PhoenixElement Gate;
+        /// <summary>Le phénix a franchi la porte avec le bon élément (signalé une seule fois).</summary>
+        public bool GatePassed;
 
         /// <summary>Haut de l'ouverture à cet instant.</summary>
         public float OpeningTop => BaseTop + Shift - Widen * 0.5f;
