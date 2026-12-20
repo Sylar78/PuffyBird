@@ -77,18 +77,19 @@ namespace ElementalPhenix.UI
         readonly Element _homeTap;
         readonly Element _goalLabel;
         readonly UiLayer.Button _pauseButton;
-        // Éclats ramassés et jauge de braises (renaissance), sous le bouton pause.
+        // Flammes du phénix, éclats ramassés et jauge de braises (qui rallume une flamme), sous le bouton pause.
+        const int FlameSlots = 5;
+        readonly Element[] _flamesLit = new Element[FlameSlots];
+        readonly Element[] _flamesOut = new Element[FlameSlots];
         readonly Element _shardIcon;
         readonly Number _shardCount;
         readonly Element _embersBack;
         readonly Element _embersFill;
-        readonly Element _embersFull;
-        readonly Element _embersLabel;
         readonly Element _guardianBanner;
-        readonly Element _rebirthBanner;
+        readonly Element _flameBanner;
         readonly Element _epilogue;
         float _guardianTime;
-        float _rebirthTime;
+        float _flameTime;
         // Jauge du pouvoir d'élément (sous celle des braises) et annonce du pouvoir, une par élément.
         readonly Element _powerBack;
         readonly Element[] _powerFills;
@@ -162,10 +163,21 @@ namespace ElementalPhenix.UI
             _shardCount = CreateNumber(TextAlign.Left, 4);
             _embersBack = Solid(Palette.Outline);
             _embersFill = Solid(Palette.Hex("#FF7A1A"));
-            _embersFull = Solid(Palette.Hex("#FFD24D"));
-            _embersLabel = Text(Lang.T("RENAISSANCE", "REBIRTH", "RENACER", "WIEDERGEBURT", "RENASCER"), TextAlign.Left, Palette.Hex("#FFD24D"), outline);
-            _guardianBanner = Text(Lang.T("LE GARDIEN APPARAÎT !", "THE GUARDIAN APPEARS!", "¡APARECE EL GUARDIÁN!", "DER WÄCHTER ERSCHEINT!", "O GUARDIÃO APARECE!"), TextAlign.Center, Palette.GameOver, outline);
-            _rebirthBanner = Text(Lang.T("RENAISSANCE !", "REBIRTH!", "¡RENACIMIENTO!", "WIEDERGEBURT!", "RENASCIMENTO!"), TextAlign.Center, Palette.Hex("#FFB02E"), outline);
+            // Flamme allumée (cœur jaune dans une flamme orange) et flamme éteinte (braise grise).
+            var litMesh = new MeshBuilder()
+                .AddCone(new Vector3(0f, -0.45f, 0f), 0.42f, 1f, Palette.Hex("#FF6A1A"), 8)
+                .AddCone(new Vector3(0f, -0.4f, -0.12f), 0.24f, 0.6f, Palette.Hex("#FFE066"), 8)
+                .Build("Flamme (interface)");
+            var outMesh = new MeshBuilder()
+                .AddCone(new Vector3(0f, -0.45f, 0f), 0.3f, 0.45f, Palette.Hex("#5A4A44"), 8)
+                .Build("Flamme éteinte (interface)");
+            for (int i = 0; i < FlameSlots; i++)
+            {
+                _flamesLit[i] = Create("Flamme " + i, litMesh, _textMaterial);
+                _flamesOut[i] = Create("Flamme éteinte " + i, outMesh, _textMaterial);
+            }
+            _guardianBanner = Text(Lang.T("LE GARDIEN ATTAQUE !", "THE GUARDIAN ATTACKS!", "¡EL GUARDIÁN ATACA!", "DER WÄCHTER GREIFT AN!", "O GUARDIÃO ATACA!"), TextAlign.Center, Palette.GameOver, outline);
+            _flameBanner = Text(Lang.T("FLAMME RALLUMÉE !", "FLAME REKINDLED!", "¡LLAMA REAVIVADA!", "FLAMME NEU ENTFACHT!", "CHAMA REACESA!"), TextAlign.Center, Palette.Hex("#FFB02E"), outline);
             _epilogue = Text(JourneyTexts.Epilogue, TextAlign.Center, Color.white, outline);
             _powerBack = Solid(Palette.Outline);
             int elements = System.Enum.GetValues(typeof(PhoenixElement)).Length;
@@ -233,7 +245,8 @@ namespace ElementalPhenix.UI
         public void ShowGuardian() => _guardianTime = 1.8f;
 
         /// <summary>Annonce la renaissance des cendres, jusqu'au tap qui relance la partie.</summary>
-        public void ShowRebirth() => _rebirthTime = 1f;
+        /// <summary>Annonce une flamme rallumée par la jauge de braises.</summary>
+        public void ShowFlameGained() => _flameTime = 1.2f;
 
         /// <summary>Annonce le pouvoir d'élément qui vient de se déclencher.</summary>
         public void ShowPower(PhoenixElement element)
@@ -412,16 +425,39 @@ namespace ElementalPhenix.UI
         }
 
         /// <summary>
-        /// Éclats de la partie et jauge de braises sous le bouton pause, annonces du gardien et de la
-        /// renaissance. Rien n'est créé ici : on place, on étire ou on masque.
+        /// Flammes, éclats de la partie et jauge de braises sous le bouton pause, annonces du gardien et
+        /// des flammes rallumées. Rien n'est créé ici : on place, on étire ou on masque.
         /// </summary>
         void UpdateRunExtras(GameSimulation sim, float realTime, float deltaTime, float safeTopPx, bool show)
         {
             if (_guardianTime > 0f) _guardianTime -= deltaTime;
             if (_powerTime > 0f) _powerTime -= deltaTime;
-            if (sim.State != GameState.Ready) _rebirthTime = 0f;
+            if (_flameTime > 0f) _flameTime -= deltaTime;
+            if (sim.State != GameState.Playing) _flameTime = 0f;
 
             float y = safeTopPx + _cfg.ScoreTopMargin + PauseButtonSize + 12f;
+            // Flammes : allumées en couleur (elles vacillent), éteintes en petites braises grises.
+            int slots = show && _cfg.MaxFlames > 1 ? System.Math.Min(FlameSlots, _cfg.MaxFlames) : 0;
+            for (int i = 0; i < FlameSlots; i++)
+            {
+                bool slot = i < slots;
+                bool lit = slot && i < sim.Flames;
+                var on = lit ? _flamesLit[i] : _flamesOut[i];
+                Hide(lit ? _flamesOut[i] : _flamesLit[i]);
+                if (!slot)
+                {
+                    Hide(on);
+                    continue;
+                }
+                var p = _space.OnScreen(14f + i * 15f, y + 5f, HudZ, out float t);
+                float d = 13f / WorldSpace.PixelsPerUnit * t;
+                float flicker = lit ? 1f + 0.08f * Mathf.Sin(realTime * 11f + i * 1.7f) : 1f;
+                on.Transform.localPosition = p;
+                on.Transform.localRotation = Quaternion.identity;
+                on.Transform.localScale = new Vector3(d, d * flicker, d);
+                UiLayer.Show(on);
+            }
+            if (slots > 0) y += 18f;
             if (show && sim.ShardsThisRun > 0)
             {
                 var p = _space.OnScreen(14f, y + 4f, HudZ, out float t);
@@ -439,28 +475,20 @@ namespace ElementalPhenix.UI
                 Hide(_shardCount);
             }
 
-            // Jauge de braises : hors Voyage, tant que la renaissance n'a pas servi.
-            if (show && !sim.IsJourney && !sim.Reborn)
+            // Jauge de braises : seulement tant qu'il manque une flamme (pleine, elle en rallume une).
+            if (show && slots > 0 && sim.Flames < _cfg.MaxFlames)
             {
-                float k = Mathf.Clamp01((float)sim.Embers / _cfg.RebirthCost);
+                float k = Mathf.Clamp01((float)sim.Embers / _cfg.FlameEmberCost);
                 const float width = 56f;
                 PlaceBox(_embersBack, 8f, y, width + 4f, 8f, HudZ + 0.06f);
-                bool full = sim.RebirthReady;
-                var fill = full ? _embersFull : _embersFill;
-                Hide(full ? _embersFill : _embersFull);
-                if (k > 0f) PlaceBox(fill, 10f, y + 2f, width * k, 4f, HudZ + 0.03f);
-                else Hide(fill);
-                // Pleine : le libellé clignote à côté de la jauge.
-                if (full && Blink(realTime)) Place(_embersLabel, 8f, y + 11f, 1f);
-                else Hide(_embersLabel);
-                y += 22f;
+                if (k > 0f) PlaceBox(_embersFill, 10f, y + 2f, width * k, 4f, HudZ + 0.03f);
+                else Hide(_embersFill);
+                y += 14f;
             }
             else
             {
                 Hide(_embersBack);
                 Hide(_embersFill);
-                Hide(_embersFull);
-                Hide(_embersLabel);
             }
 
             // Jauge du pouvoir d'élément, à la couleur du phénix : pleine, elle clignote jusqu'au déclenchement.
@@ -487,8 +515,8 @@ namespace ElementalPhenix.UI
 
             if (_guardianTime > 0f && sim.State == GameState.Playing) Place(_guardianBanner, 144f, 150f, 2.4f, maxWidth: 264f);
             else Hide(_guardianBanner);
-            if (_rebirthTime > 0f && sim.State == GameState.Ready) Place(_rebirthBanner, 144f, 150f, 3f, maxWidth: 264f);
-            else Hide(_rebirthBanner);
+            if (_flameTime > 0f && _guardianTime <= 0f) Place(_flameBanner, 144f, 150f, 2.4f, maxWidth: 264f);
+            else Hide(_flameBanner);
         }
 
         void UpdateOver(GameSimulation sim, float t, float deltaTime)

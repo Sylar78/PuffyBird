@@ -77,6 +77,7 @@ namespace ElementalPhenix.UI
         readonly UiLayer.Button _journeyButton;
         readonly Element[] _journeyStageTexts;
         readonly Element _dailyTag;
+        readonly Element _freeModeLocked;
         Element _dailyBest;
         int _dailyBestShown = -1;
         float _safeTop;
@@ -113,6 +114,8 @@ namespace ElementalPhenix.UI
                 int n = i + 1;
                 _journeyStageTexts[i] = ui.Text(Lang.T($"ÉTAPE {n} / {stages}", $"STAGE {n} / {stages}", $"ETAPA {n} / {stages}", $"ETAPPE {n} / {stages}", $"ETAPA {n} / {stages}"), TextAlign.Center, Palette.GetReady, Palette.Outline);
             }
+            int unlock = _cfg.FreeModeUnlockStage;
+            _freeModeLocked = ui.Text(Lang.T($"APRÈS {unlock} MONDES", $"AFTER {unlock} WORLDS", $"TRAS {unlock} MUNDOS", $"NACH {unlock} WELTEN", $"APÓS {unlock} MUNDOS"), TextAlign.Center, Palette.GetReady, Palette.Outline);
             _dailyTag = ui.Text(Lang.T("DÉFI DU JOUR", "DAILY CHALLENGE", "RETO DEL DÍA", "TAGESAUFGABE", "DESAFIO DO DIA"), TextAlign.Center, Palette.GetReady, Palette.Outline);
             _wakesButton = ui.CreateButton(Lang.T("SILLAGES", "TRAILS", "ESTELAS", "SPUREN", "RASTROS"), Palette.Hex("#4EA6D8"), Color.white);
             _newSkin = ui.Text(Lang.T("NOUVEAU PHÉNIX DÉBLOQUÉ !", "NEW PHOENIX UNLOCKED!", "¡NUEVO FÉNIX DESBLOQUEADO!", "NEUER PHÖNIX FREIGESCHALTET!", "NOVA FÊNIX DESBLOQUEADA!"), TextAlign.Center, Palette.GetReady, Palette.Outline);
@@ -133,6 +136,9 @@ namespace ElementalPhenix.UI
 
         /// <summary>Étapes du Voyage réussies d'affilée (carte).</summary>
         public Func<int> JourneyCleared { get; set; }
+        /// <summary>Mode libre et défi du jour débloqués (assez d'étapes du Voyage réussies).</summary>
+        public Func<bool> FreeModeUnlocked { get; set; }
+        bool Unlocked => FreeModeUnlocked == null || FreeModeUnlocked();
 
         /// <summary>Éclats en réserve, affichés sur l'écran titre.</summary>
         public Func<int> ShardCount { get; set; }
@@ -251,13 +257,18 @@ namespace ElementalPhenix.UI
             {
                 float tagY = dailyOver ? DailyTagY : 128f;
                 _ui.Place(_dailyTag, _cfg.Width * 0.5f, tagY, 1.6f);
+                UiLayer.Hide(_freeModeLocked);
                 if (dailyBest > 0) _ui.Place(DailyBestText(dailyBest), _cfg.Width * 0.5f, tagY + 18f, 1.4f);
                 else UiLayer.Hide(_dailyBest);
             }
             else
             {
                 UiLayer.Hide(_dailyTag);
-                if (title && !IsOpen && dailyBest > 0) _ui.Place(DailyBestText(dailyBest), DailyX, DailyBestY, 1.2f, maxWidth: ModeButtonWidth + 8f);
+                // Défi verrouillé tant que le Voyage n'a pas assez avancé : la condition remplace le meilleur score.
+                bool locked = !Unlocked;
+                if (title && !IsOpen && locked) _ui.Place(_freeModeLocked, DailyX, DailyBestY, 1.2f, maxWidth: ModeButtonWidth + 8f);
+                else UiLayer.Hide(_freeModeLocked);
+                if (title && !IsOpen && !locked && dailyBest > 0) _ui.Place(DailyBestText(dailyBest), DailyX, DailyBestY, 1.2f, maxWidth: ModeButtonWidth + 8f);
                 else UiLayer.Hide(_dailyBest);
             }
 

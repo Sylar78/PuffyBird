@@ -8,11 +8,13 @@ namespace ElementalPhenix.Core
         public float X;
         public float PrevX;
         public float Y;
+        /// <summary>Élément de l'objet (projectiles du gardien), <see cref="PhoenixElement.None"/> sinon.</summary>
+        public PhoenixElement Kind;
     }
 
     /// <summary>
     /// Objets ponctuels qui défilent avec les tuyaux, dans un tableau de taille fixe (aucune
-    /// allocation en jeu) : étoiles de vitesse, éclats d'élément et courants.
+    /// allocation en jeu) : étoiles de vitesse, éclats d'élément, courants et projectiles du gardien.
     /// </summary>
     public sealed class StarField
     {
@@ -44,7 +46,7 @@ namespace ElementalPhenix.Core
             for (int i = 0; i < _stars.Length; i++) _stars[i].Active = false;
         }
 
-        public void Spawn(float x, float y)
+        public void Spawn(float x, float y, PhoenixElement kind = PhoenixElement.None)
         {
             int slot = -1;
             for (int i = 0; i < _stars.Length; i++)
@@ -56,7 +58,7 @@ namespace ElementalPhenix.Core
                 }
             }
             if (slot < 0) return;
-            _stars[slot] = new Star { Id = _nextId++, Active = true, X = x, PrevX = x, Y = y };
+            _stars[slot] = new Star { Id = _nextId++, Active = true, X = x, PrevX = x, Y = y, Kind = kind };
         }
 
         public void SavePrevious()

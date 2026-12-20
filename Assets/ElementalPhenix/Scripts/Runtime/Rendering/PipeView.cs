@@ -14,6 +14,9 @@ namespace ElementalPhenix.Rendering
     /// glace...) s'embrasent puis restent allumés, comme si le phénix le rallumait au passage.
     /// Pouvoirs d'élément : l'obstacle brûlé par le feu flambe puis se réduit en cendres (il ne
     /// touche déjà plus), l'ouverture écartée par la lumière s'agrandit avec sa hitbox.
+    /// Obstacles vivants (<see cref="PipePair.Living"/>) : le haut se balance autour de son pivot, les deux
+    /// moitiés respirent, l'éclair de l'orage s'allume (avec un bref crépitement d'avertissement) ou le
+    /// haut tombe en place, exactement comme la hitbox (<see cref="Collision.HitsObstacle"/>).
     /// </summary>
     public sealed class PipeView
     {
@@ -28,12 +31,16 @@ namespace ElementalPhenix.Rendering
         const float LightUpTime = 0.5f;
         const float BurnTime = 0.45f;
         const float BurnEmission = 7f;
+        /// <summary>Part de la période de la foudre, juste avant l'éclair, où il crépite pour prévenir.</summary>
+        const float BoltWarning = 0.12f;
 
         sealed class Pair
         {
             public GameObject Root;
             public Transform Top;
             public Transform Bottom;
+            /// <summary>Éclair des obstacles d'orage (<see cref="Living.Pulse"/>), masqué ailleurs.</summary>
+            public Transform Bolt;
             public Renderer[] Renderers;
             public int Id = -1;
             public float Wobble;
@@ -76,6 +83,9 @@ namespace ElementalPhenix.Rendering
             _bottomMeshes = new Mesh[themes * 2];
             _topMeshes = new Mesh[themes * 2];
             for (int t = 0; t < themes; t++) BuildMeshes((Theme)t, false);
+            var boltMaterial = materials.Lit("Éclair", Color.white, 0.2f, 0f, 0.8f);
+            boltMaterial.SetFloat(MaterialLibrary.VertexEmission, 4f);
+            var boltMesh = BuildBolt(WorldSpace.Length(_cfg.PulseLift), WorldSpace.Length(_cfg.PulseBoltWidth));
 
             for (int i = 0; i < _pairs.Length; i++)
             {
@@ -85,12 +95,39 @@ namespace ElementalPhenix.Rendering
                 pair.Top = CreatePart(pair.Root.transform, "Obstacle haut", _topMeshes[0], material);
                 // L'obstacle du haut est retourné : il s'étend vers le haut depuis le bord de l'ouverture.
                 pair.Top.localScale = new Vector3(1f, -1f, 1f);
+                pair.Bolt = CreatePart(pair.Root.transform, "Éclair", boltMesh, boltMaterial);
+                pair.Bolt.gameObject.SetActive(false);
                 _bottomFilters[i] = pair.Bottom.GetComponent<MeshFilter>();
                 _topFilters[i] = pair.Top.GetComponent<MeshFilter>();
                 pair.Renderers = pair.Root.GetComponentsInChildren<Renderer>();
                 pair.Root.SetActive(false);
                 _pairs[i] = pair;
             }
+        }
+
+        /// <summary>Éclair en zigzag, du haut (y = 0) vers le bas sur <paramref name="height"/>, dans la largeur de sa hitbox.</summary>
+        static Mesh BuildBolt(float height, float width)
+        {
+            var bolt = new MeshBuilder();
+            var core = new Color(0.85f, 0.95f, 1f, 1f);
+            const int segments = 4;
+            float step = height / segments;
+            float swing = width * 0.3f;
+            for (int i = 0; i < segments; i++)
+            {
+                float x0 = (i % 2 == 0 ? -1f : 1f) * swing;
+                float x1 = -x0;
+                float y0 = -i * step;
+                float y1 = y0 - step;
+                var from = new Vector3(x0, y0, 0f);
+                var to = new Vector3(x1, y1, 0f);
+                var mid = (from + to) * 0.5f;
+                float length = Vector3.Distance(from, to);
+                float angle = Mathf.Atan2(to.x - from.x, from.y - to.y) * Mathf.Rad2Deg;
+                var segment = new MeshBuilder().AddBox(Vector3.zero, new Vector3(width * 0.22f, length + width * 0.15f, width * 0.22f), core);
+                bolt.Append(segment, Matrix4x4.TRS(mid, Quaternion.Euler(0f, 0f, angle), Vector3.one));
+            }
+            return bolt.Build("Éclair");
         }
 
         void BuildMeshes(Theme theme, bool contrast)
@@ -149,7 +186,9 @@ namespace ElementalPhenix.Rendering
         }
 
         /// <param name="pipeGap">Ouverture de la partie en cours (elle change selon l'étape du Voyage), sans l'élargissement de la lumière.</param>
-        public void Update(PipeField pipes, float pipeGap, float alpha, float deltaTime)
+        /// <param name="cfg">Réglages de la partie en cours (mouvements des obstacles vivants).</param>
+        /// <param name="time">Temps de simulation interpolé (balancement, respiration, foudre).</param>
+        public void Update(PipeField pipes, float pipeGap, GameConfig cfg, float time, float alpha, float deltaTime)
         {
             for (int i = 0; i < _pairs.Length; i++) _pairs[i].Id = -1;
 
@@ -185,9 +224,59 @@ namespace ElementalPhenix.Rendering
                 pair.Root.transform.localScale = new Vector3(width, 1f, width);
 
                 // Bas : du bord de l'ouverture jusque sous le sol. Haut : du bord de l'ouverture jusque
-                // bien au-dessus de l'écran (obstacle « infini »).
+                // bien au-dessus de l'écran (obstacle « infini »). Les obstacles vivants bougent comme leur hitbox.
+                var topPos = new Vector3(0f, gapTopY, 0f);
+                var topRot = Quaternion.identity;
+                bool bolt = false;
+                float boltWidth = 1f;
+                switch (p.Living)
+                {
+                    case Living.Swing:
+                    {
+                        float length = gapTop - cfg.SwingClearance - cfg.SwingPivotY;
+                        float a = p.SwingAngle(time, length, cfg);
+                        float l = WorldSpace.Length(length);
+                        topPos = new Vector3(l * Mathf.Sin(a), _space.Y(cfg.SwingPivotY) - l * Mathf.Cos(a), 0f);
+                        topRot = Quaternion.Euler(0f, 0f, a * Mathf.Rad2Deg);
+                        break;
+                    }
+                    case Living.Breathe:
+                    {
+                        float b = p.BreatheAt(time, cfg);
+                        topPos.y = _space.Y(gapTop - b);
+                        gapBottomY = _space.Y(gapTop + pipeGap + widen + b);
+                        break;
+                    }
+                    case Living.Pulse:
+                    {
+                        topPos.y = _space.Y(gapTop - cfg.PulseLift);
+                        float phase = p.PulsePhase(time, cfg);
+                        if (phase < cfg.PulseOnRatio)
+                        {
+                            bolt = true;
+                            boltWidth = 1f + 0.2f * Mathf.Sin(time * 70f);
+                        }
+                        else if (phase > 1f - BoltWarning)
+                        {
+                            // Crépitement juste avant l'éclair : fin et clignotant, il ne touche pas encore.
+                            bolt = Mathf.Repeat(time * 20f, 1f) < 0.5f;
+                            boltWidth = 0.3f;
+                        }
+                        break;
+                    }
+                    case Living.Drop:
+                        topPos.y = _space.Y(gapTop - p.DropAt(x - _cfg.PipeWidth * 0.5f - _cfg.BirdCenterX, cfg));
+                        break;
+                }
                 pair.Bottom.localPosition = new Vector3(0f, gapBottomY, 0f);
-                pair.Top.localPosition = new Vector3(0f, gapTopY, 0f);
+                pair.Top.localPosition = topPos;
+                pair.Top.localRotation = topRot;
+                SetActive(pair.Bolt, bolt && ash < 1f);
+                if (bolt)
+                {
+                    pair.Bolt.localPosition = new Vector3(0f, _space.Y(gapTop - cfg.PulseLift), -0.01f);
+                    pair.Bolt.localScale = new Vector3(boltWidth, 1f, boltWidth);
+                }
 
                 // Obstacle seul : l'autre est masqué (l'ouverture touche le haut de l'écran ou le sol).
                 bool gone = ash >= 1f;

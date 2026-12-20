@@ -39,17 +39,6 @@ namespace ElementalPhenix.UI
         }
 
         /// <summary>Couleur du pouvoir : jauge, annonce et effets.</summary>
-        public static Color Tint(PhoenixElement element)
-        {
-            switch (element)
-            {
-                case PhoenixElement.Fire: return Palette.Hex("#FF7A1A");
-                case PhoenixElement.Water: return Palette.Hex("#5CC8FF");
-                case PhoenixElement.Wind: return Palette.Hex("#7CF0B4");
-                case PhoenixElement.Light: return Palette.Hex("#FFE38A");
-                case PhoenixElement.Shadow: return Palette.Hex("#B07CFF");
-                default: return Color.white;
-            }
-        }
+        public static Color Tint(PhoenixElement element) => Palette.ElementTint(element);
     }
 }

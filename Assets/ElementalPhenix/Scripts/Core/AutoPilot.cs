@@ -99,13 +99,20 @@ namespace ElementalPhenix.Core
                 m.BoostTime = cfg.StarBoostDuration;
                 m.PickStep = step;
             }
+            var shots = sim.Projectiles;
+            float shotScroll = m.Scroll * (1f + cfg.ProjectileSpeedRatio);
+            for (int i = 0; i < shots.Capacity; i++)
+            {
+                ref var b = ref shots[i];
+                if (b.Active && Collision.CircleCircle(cx, cy, cfg.BirdRadius, b.X - shotScroll, b.Y, cfg.ProjectileRadius)) return false;
+            }
             for (int i = 0; i < pipes.Count; i++)
             {
                 ref var p = ref pipes[i];
                 // Paire déjà traversable (étoile, feu, ombre). L'élargissement en cours est pris tel quel :
                 // l'ouverture ne fait que grandir, la prévision reste prudente.
                 if (p.Pierced) continue;
-                if (Collision.HitsPipe(cx, cy, cfg.BirdRadius, p.BaseTop + p.ShiftAt(time, cfg) - p.Widen * 0.5f, p.X - m.Scroll, cfg, p.Kind, p.Gap(cfg))) return false;
+                if (Collision.HitsObstacle(cx, cy, cfg.BirdRadius, p, p.BaseTop + p.ShiftAt(time, cfg) - p.Widen * 0.5f, p.X - m.Scroll, time, cfg)) return false;
             }
             if (step >= Horizon) return true;
 

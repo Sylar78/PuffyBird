@@ -3,13 +3,13 @@ using NUnit.Framework;
 
 namespace ElementalPhenix.Tests
 {
-    /// <summary>Éclats d'élément, sillages, courants, gardiens et renaissance des cendres.</summary>
+    /// <summary>Éclats d'élément, sillages, courants, gardiens.</summary>
     public class WorldsTests
     {
         GameConfig _cfg;
 
         [SetUp]
-        public void SetUp() => _cfg = GameConfig.CreateDefault();
+        public void SetUp() => _cfg = TestConfig.Spec();
 
         GameSimulation StartClassic(uint seed)
         {
@@ -69,7 +69,9 @@ namespace ElementalPhenix.Tests
         [Test]
         public void TouchingAShardCountsItAndFillsTheEmbers()
         {
+            _cfg.MaxFlames = 3;
             var sim = StartClassic(1);
+            sim.ForceFlames(1);
             sim.Shards.Spawn(_cfg.BirdCenterX + 2f, sim.Bird.CenterY(_cfg));
             sim.Step();
             Assert.IsTrue((sim.ConsumeEvents() & GameEvents.Shard) != 0);
@@ -84,7 +86,7 @@ namespace ElementalPhenix.Tests
             // Les éclats ont leur propre générateur : étoiles, tuyaux seuls et pauses restent les mêmes.
             _cfg.ShardChance = 0f;
             var a = StartClassic(9);
-            var cfgB = GameConfig.CreateDefault();
+            var cfgB = TestConfig.Spec();
             var b = new GameSimulation(cfgB, new MemoryScoreStorage(), 9, startOnTitle: false);
             b.Press();
             b.Step();
@@ -117,50 +119,6 @@ namespace ElementalPhenix.Tests
             int before = shards;
             Assert.IsFalse(Wakes.TryUnlock(Wakes.Count - 1, ref shards, ref owned));
             Assert.AreEqual(before, shards);
-        }
-
-        [Test]
-        public void RebirthOnceWhenTheEmbersAreFull()
-        {
-            var sim = StartClassic(2);
-            sim.ForceScore(7);
-            sim.ForceEmbers(_cfg.RebirthCost);
-            Assert.IsTrue(sim.RebirthReady);
-            // Sans battement, l'oiseau finit au sol : il renaît au lieu de s'éteindre.
-            var events = Play(sim, 4f, bot: false);
-            Assert.IsTrue((events & GameEvents.Rebirth) != 0);
-            Assert.AreEqual(GameState.Ready, sim.State);
-            Assert.AreEqual(7, sim.Score);
-            Assert.IsTrue(sim.Reborn);
-            Assert.AreEqual(0, sim.Embers);
-            Assert.AreEqual(0, sim.Pipes.Count);
-
-            // Une seule renaissance par partie : la chute suivante éteint la flamme.
-            sim.ForceEmbers(_cfg.RebirthCost);
-            Assert.IsFalse(sim.RebirthReady);
-            sim.Press();
-            Play(sim, 4f, bot: false);
-            Assert.AreEqual(GameState.Over, sim.State);
-            Assert.AreEqual(7, sim.Best);
-        }
-
-        [Test]
-        public void PointsFillTheEmbersUpToTheCost()
-        {
-            var sim = StartClassic(3);
-            var events = Play(sim, 40f);
-            Assert.GreaterOrEqual(sim.Score, _cfg.RebirthCost);
-            Assert.AreEqual(_cfg.RebirthCost, sim.Embers);
-            Assert.IsTrue((events & GameEvents.EmbersFull) != 0);
-        }
-
-        [Test]
-        public void NoEmbersNorRebirthInTheJourney()
-        {
-            var sim = StartStage(0, 1);
-            Play(sim, 20f);
-            Assert.AreEqual(0, sim.Embers);
-            Assert.IsFalse(sim.RebirthReady);
         }
 
         [TestCase(0)]

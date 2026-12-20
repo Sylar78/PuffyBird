@@ -26,6 +26,12 @@ namespace ElementalPhenix.Core
         readonly StarField _stars = new StarField(4);
         readonly StarField _shards = new StarField(4);
         readonly StarField _currents = new StarField(4);
+        // Projectiles du gardien.
+        readonly StarField _projectiles = new StarField(4);
+        // Projectiles du gardien : quatrième générateur, pour garder les suites des autres.
+        readonly Rng _shotRng;
+        // Obstacles vivants : cinquième générateur, pour garder les suites des autres.
+        readonly Rng _livingRng;
         readonly Bird _bird = new Bird();
         readonly bool _bestReadable;
 
@@ -60,6 +66,8 @@ namespace ElementalPhenix.Core
             _rng = new Rng(seed);
             _bonusRng = new Rng(seed ^ 0x9E3779B9u);
             _lootRng = new Rng(seed ^ 0x85EBCA6Bu);
+            _shotRng = new Rng(seed ^ 0xC2B2AE35u);
+            _livingRng = new Rng(seed ^ 0x27D4EB2Fu);
             _bestReadable = _storage.TryReadBest(out int best);
             Best = _bestReadable ? Math.Max(0, best) : 0;
             ResetRun();
@@ -99,14 +107,17 @@ namespace ElementalPhenix.Core
         public StarField Shards => _shards;
         /// <summary>Courants ascendants (Voyage, abysses) : colonnes de demi-largeur <see cref="GameConfig.CurrentHalfWidth"/> ; Y est inutilisé.</summary>
         public StarField Currents => _currents;
+        /// <summary>Projectiles du gardien (rayon <see cref="GameConfig.ProjectileRadius"/>), plus rapides que le décor.</summary>
+        public StarField Projectiles => _projectiles;
         /// <summary>Éclats ramassés pendant la partie en cours.</summary>
         public int ShardsThisRun { get; private set; }
-        /// <summary>Braises de la jauge de renaissance (0 à <see cref="GameConfig.RebirthCost"/>).</summary>
+        /// <summary>Braises de la jauge qui rallume une flamme (0 à <see cref="GameConfig.FlameEmberCost"/>).</summary>
         public int Embers { get; private set; }
-        /// <summary>Le phénix a déjà profité de sa renaissance dans cette partie.</summary>
-        public bool Reborn { get; private set; }
-        /// <summary>Jauge pleine et renaissance pas encore utilisée : la prochaine chute ramène le phénix.</summary>
-        public bool RebirthReady => !IsJourney && !Reborn && Embers >= _baseCfg.RebirthCost;
+        /// <summary>Flammes du phénix (1 à <see cref="GameConfig.MaxFlames"/>) : le choc qui éteint la dernière termine la partie.</summary>
+        public int Flames { get; private set; }
+        /// <summary>Secondes intouchables restantes après une flamme perdue.</summary>
+        public float GraceTime => _graceTime;
+        float _graceTime;
         /// <summary>Le gardien du monde est là : ses paires sont apparues et l'étape n'est pas encore réussie.</summary>
         public bool GuardianActive => IsJourney && _guardianShown && !StageCleared;
         bool _guardianShown;
@@ -210,23 +221,12 @@ namespace ElementalPhenix.Core
         {
             if (!CanContinue) return;
             Continued = true;
+            Flames = 1;
+            Embers = 0;
+            _graceTime = 0f;
             _bird.Reset(_cfg.BirdStartY);
             ClearField();
             _events |= GameEvents.Swoosh;
-            SetState(GameState.Ready);
-        }
-
-        /// <summary>
-        /// Renaissance des cendres (jauge pleine, une fois par partie) : comme la seconde chance,
-        /// le phénix repart en <see cref="GameState.Ready"/> avec le même score et le même décor.
-        /// </summary>
-        void Rebirth()
-        {
-            Reborn = true;
-            Embers = 0;
-            _bird.Reset(_cfg.BirdStartY);
-            ClearField();
-            _events |= GameEvents.Rebirth | GameEvents.Swoosh;
             SetState(GameState.Ready);
         }
 
@@ -237,6 +237,7 @@ namespace ElementalPhenix.Core
             _stars.Clear();
             _shards.Clear();
             _currents.Clear();
+            _projectiles.Clear();
             _boostTime = 0f;
             _speedFactor = 1f;
             StopPowers();
@@ -327,6 +328,7 @@ namespace ElementalPhenix.Core
             _bird.PrevY = _bird.Y;
             _pipes.SavePrevious();
             _stars.SavePrevious();
+            _projectiles.SavePrevious();
 
             // En pause, tout est figé, sauf le fondu d'un retour à l'accueil.
             if (State == GameState.Paused && !IsFadingOut) return;
@@ -345,7 +347,11 @@ namespace ElementalPhenix.Core
                 || (State == GameState.Over && StageCleared);
             if (scrolling)
             {
-                if (State == GameState.Playing) StepBoost(ref _boostTime, ref _speedFactor, gdt, _cfg);
+                if (State == GameState.Playing)
+                {
+                    StepBoost(ref _boostTime, ref _speedFactor, gdt, _cfg);
+                    if (_graceTime > 0f) _graceTime = Math.Max(0f, _graceTime - dt);
+                }
                 float dx = _cfg.ScrollSpeed * _speedFactor * gdt;
                 ScrollDistance += dx;
                 GroundOffset = (GroundOffset + dx) % _cfg.GroundPattern;
@@ -375,8 +381,16 @@ namespace ElementalPhenix.Core
                 if (_bird.Y + _cfg.BirdHeight >= _cfg.GroundY)
                 {
                     _bird.Y = _cfg.GroundY - _cfg.BirdHeight;
-                    Die(true);
-                    return;
+                    if (State == GameState.Playing && !StageCleared && AbsorbHit())
+                    {
+                        // Flamme perdue (ou déjà intouchable) : le phénix rebondit sur le sol.
+                        _bird.Vy = _cfg.FlapVelocity;
+                    }
+                    else
+                    {
+                        Die(true);
+                        return;
+                    }
                 }
             }
 
@@ -419,6 +433,7 @@ namespace ElementalPhenix.Core
                 AddCharge(_cfg.PowerChargePerShard);
                 _events |= GameEvents.Shard;
             }
+            if (HitByProjectile(cx, cy)) return;
             for (int i = 0; i < _pipes.Count; i++)
             {
                 ref var p = ref _pipes[i];
@@ -429,6 +444,7 @@ namespace ElementalPhenix.Core
                     Score++;
                     _events |= GameEvents.Point;
                     AddCharge(_cfg.PowerChargePerPoint);
+                    AddEmbers(_cfg.EmbersPerPoint);
                     if (IsJourney)
                     {
                         if (Score >= JourneyGoal)
@@ -438,6 +454,7 @@ namespace ElementalPhenix.Core
                             _clearTime = 0f;
                             _boostTime = 0f;
                             StopPowers();
+                            _projectiles.Clear();
                             _events |= GameEvents.StageCleared;
                             return;
                         }
@@ -445,12 +462,17 @@ namespace ElementalPhenix.Core
                     else
                     {
                         if (Medals.For(Score, _cfg) != Medals.For(Score - 1, _cfg)) _events |= GameEvents.Milestone;
-                        AddEmbers(_cfg.EmbersPerPoint);
                     }
                 }
                 if (p.Pierced) continue;
-                if (Collision.HitsPipe(cx, cy, _cfg.BirdRadius, p.OpeningTop, p.X, _cfg, p.Kind, p.Gap(_cfg)))
+                if (Collision.HitsObstacle(cx, cy, _cfg.BirdRadius, p, p.OpeningTop, p.X, Time, _cfg))
                 {
+                    if (_graceTime > 0f)
+                    {
+                        // Intouchable après une flamme perdue : l'obstacle est traversé.
+                        p.Pierced = true;
+                        continue;
+                    }
                     if (p.ShadowGuard)
                     {
                         // Pas de l'ombre : le phénix se fond dans l'ombre et réapparaît au milieu de
@@ -474,6 +496,13 @@ namespace ElementalPhenix.Core
                         _events |= GameEvents.StarShield;
                         continue;
                     }
+                    if (AbsorbHit())
+                    {
+                        // Une flamme s'éteint : le phénix traverse cette paire et la partie continue.
+                        ShieldPipeId = p.Id;
+                        p.Pierced = true;
+                        continue;
+                    }
                     HitPipeId = p.Id;
                     Die(false);
                     return;
@@ -481,7 +510,8 @@ namespace ElementalPhenix.Core
                 if (p.GrazeReported) continue;
                 // Frôlement : tuyau approché à moins de NearMissDistance pendant la traversée, signalé
                 // quand l'oiseau l'a dépassé sans le toucher.
-                if (cx + _cfg.BirdRadius > p.X && cx - _cfg.BirdRadius < p.X + _cfg.PipeWidth
+                // (Pas pour un obstacle vivant : sa géométrie bouge, le frôlement n'y serait pas fiable.)
+                if (p.Living == Living.None && cx + _cfg.BirdRadius > p.X && cx - _cfg.BirdRadius < p.X + _cfg.PipeWidth
                     && Collision.PipeGap(cx, cy, _cfg.BirdRadius, p.OpeningTop, p.X, _cfg, p.Kind, p.Gap(_cfg)) <= _cfg.NearMissDistance)
                 {
                     p.Grazed = true;
@@ -530,6 +560,8 @@ namespace ElementalPhenix.Core
                 _rng.Reseed(_dailySeed);
                 _bonusRng.Reseed(_dailySeed ^ 0x9E3779B9u);
                 _lootRng.Reseed(_dailySeed ^ 0x85EBCA6Bu);
+                _shotRng.Reseed(_dailySeed ^ 0xC2B2AE35u);
+                _livingRng.Reseed(_dailySeed ^ 0x27D4EB2Fu);
             }
             _rng.Range(0, 2);
             BirdColor = _cfg.BirdColor;
@@ -540,10 +572,12 @@ namespace ElementalPhenix.Core
             _stars.Clear();
             _shards.Clear();
             _currents.Clear();
+            _projectiles.Clear();
             _pairsSpawned = 0;
             ShardsThisRun = 0;
             Embers = 0;
-            Reborn = false;
+            Flames = _cfg.MaxFlames;
+            _graceTime = 0f;
             _guardianShown = false;
             _boostTime = 0f;
             _speedFactor = 1f;
@@ -654,19 +688,33 @@ namespace ElementalPhenix.Core
                 last.Shift = last.ShiftAt(Time, _cfg);
                 last.PrevShift = last.Shift;
             }
+            // Obstacle vivant : seulement une paire fixe à deux obstacles, jamais pour le gardien. Les
+            // deux tirages ont toujours lieu, pour garder la suite à graine égale.
+            float livingRoll = _livingRng.NextFloat();
+            float livingPhase = (float)(_livingRng.NextFloat() * 2.0 * Math.PI);
+            if (guardianStep < 0 && index >= _cfg.LivingFirstPair && last.Kind == PipeKind.Pair && last.MoveAmplitude == 0f && livingRoll < _cfg.LivingChance)
+            {
+                last.Living = LivingOf(Theme);
+                last.LivingPhase = livingPhase;
+            }
             // Entre cette paire et la précédente : une étoile, sinon un courant, sinon un éclat (au plus un).
+            // Les tirages ont toujours lieu, pour garder les suites des extensions à graine égale ; mais
+            // l'intervalle d'un gardien (son projectile) ne reçoit rien d'autre.
             if (_pipes.Count >= 2)
             {
                 ref var prev = ref _pipes[_pipes.Count - 2];
                 float x = (prev.X + _cfg.PipeWidth + last.X) * 0.5f;
                 float middle = (prev.BaseTop + last.BaseTop + _cfg.PipeGap) * 0.5f;
+                bool free = guardianStep < 0;
+                if (!free) SpawnProjectile(x, middle);
                 if (index >= _cfg.StarFirstPair && _bonusRng.NextFloat() < _cfg.StarChance)
                 {
-                    _stars.Spawn(x, middle + (_bonusRng.NextFloat() * 2f - 1f) * _cfg.StarJitter);
+                    float y = middle + (_bonusRng.NextFloat() * 2f - 1f) * _cfg.StarJitter;
+                    if (free) _stars.Spawn(x, y);
                 }
                 else if (_cfg.CurrentChance > 0f && index >= _cfg.CurrentFirstPair && _lootRng.NextFloat() < _cfg.CurrentChance)
                 {
-                    _currents.Spawn(x, 0f);
+                    if (free) _currents.Spawn(x, 0f);
                 }
                 else if (index >= _cfg.ShardFirstPair && _lootRng.NextFloat() < _cfg.ShardChance)
                 {
@@ -674,7 +722,7 @@ namespace ElementalPhenix.Core
                     float side = _lootRng.NextFloat() < 0.5f ? -1f : 1f;
                     float y = middle + side * _cfg.ShardSpread * (0.5f + 0.5f * _lootRng.NextFloat());
                     y = Math.Max(_cfg.ShardMarginTop, Math.Min(_cfg.GroundY - _cfg.ShardMarginGround, y));
-                    _shards.Spawn(x, y);
+                    if (free) _shards.Spawn(x, y);
                 }
             }
             // Révélation : les paires que la lumière n'a pas encore pu écarter (elles n'existaient pas).
@@ -685,6 +733,74 @@ namespace ElementalPhenix.Core
             }
             if (guardianStep < 0 && index >= _cfg.BreatherFromPair && _bonusRng.NextFloat() < _cfg.BreatherChance) spacing = _cfg.BreatherSpacing;
             _pipes.NextSpacing = spacing;
+        }
+
+        /// <summary>
+        /// Projectile du gardien : lancé loin à droite et plus rapide que le décor, il croise le phénix au
+        /// moment où le milieu de l'intervalle passe devant lui, à la hauteur du milieu des ouvertures.
+        /// </summary>
+        void SpawnProjectile(float x, float middle)
+        {
+            float cx = _cfg.BirdCenterX;
+            float x0 = cx + (1f + _cfg.ProjectileSpeedRatio) * (x - cx);
+            float y = middle + (_shotRng.NextFloat() * 2f - 1f) * _cfg.ProjectileJitter;
+            _projectiles.Spawn(x0, y, GuardianElement(JourneyStage));
+            _events |= GameEvents.GuardianAttack;
+        }
+
+        /// <summary>Mouvement des obstacles vivants de chaque monde.</summary>
+        public static Living LivingOf(Theme theme)
+        {
+            switch (theme)
+            {
+                case Theme.City:
+                case Theme.Japan:
+                case Theme.Jungle:
+                    return Living.Swing;
+                case Theme.Storm:
+                    return Living.Pulse;
+                case Theme.Day:
+                case Theme.Snow:
+                    return Living.Drop;
+                default:
+                    return Living.Breathe;
+            }
+        }
+
+        /// <summary>Élément des projectiles du gardien de l'étape <paramref name="stage"/> (un par monde, en boucle).</summary>
+        public static PhoenixElement GuardianElement(int stage)
+        {
+            switch (stage % 5)
+            {
+                case 0: return PhoenixElement.Light;
+                case 1: return PhoenixElement.Shadow;
+                case 2: return PhoenixElement.Fire;
+                case 3: return PhoenixElement.Wind;
+                default: return PhoenixElement.Water;
+            }
+        }
+
+        /// <summary>Un projectile touche le phénix : l'étoile le protège une fois, sinon la partie s'arrête.</summary>
+        bool HitByProjectile(float cx, float cy)
+        {
+            for (int i = 0; i < _projectiles.Capacity; i++)
+            {
+                ref var shot = ref _projectiles[i];
+                if (!shot.Active || !Collision.CircleCircle(cx, cy, _cfg.BirdRadius, shot.X, shot.Y, _cfg.ProjectileRadius)) continue;
+                shot.Active = false;
+                if (_graceTime > 0f) continue;
+                if (_boostTime > 0f)
+                {
+                    _boostTime = 0f;
+                    _events |= GameEvents.StarShield;
+                    continue;
+                }
+                if (AbsorbHit()) continue;
+                HitPipeId = -1;
+                Die(false);
+                return true;
+            }
+            return false;
         }
 
         /// <summary>
@@ -740,6 +856,7 @@ namespace ElementalPhenix.Core
             _stars.Advance(dx, _cfg, _viewMargin);
             _shards.Advance(dx, _cfg, _viewMargin, _cfg.ShardRadius);
             _currents.Advance(dx, _cfg, _viewMargin, _cfg.CurrentHalfWidth);
+            _projectiles.Advance(dx * (1f + _cfg.ProjectileSpeedRatio), _cfg, _viewMargin, _cfg.ProjectileRadius);
         }
 
         /// <summary>
@@ -830,11 +947,30 @@ namespace ElementalPhenix.Core
             }
         }
 
+        /// <summary>Les braises s'accumulent tant qu'il manque une flamme ; la jauge pleine en rallume une.</summary>
         void AddEmbers(int amount)
         {
-            if (IsJourney || Reborn || Embers >= _cfg.RebirthCost) return;
-            Embers = Math.Min(_cfg.RebirthCost, Embers + amount);
-            if (Embers >= _cfg.RebirthCost) _events |= GameEvents.EmbersFull;
+            if (Flames >= _cfg.MaxFlames) return;
+            Embers += amount;
+            if (Embers < _cfg.FlameEmberCost) return;
+            Embers = 0;
+            Flames++;
+            _events |= GameEvents.FlameGained;
+        }
+
+        /// <summary>
+        /// Un choc : déjà intouchable, il ne coûte rien ; sinon il éteint une flamme s'il en reste plus
+        /// d'une, et le phénix devient intouchable. Faux : c'était la dernière, la partie se termine.
+        /// </summary>
+        bool AbsorbHit()
+        {
+            if (_graceTime > 0f) return true;
+            if (Flames <= 1) return false;
+            Flames--;
+            ShieldPipeId = -1;
+            _graceTime = _cfg.FlameGraceTime;
+            _events |= GameEvents.FlameLost;
+            return true;
         }
 
         /// <summary>
@@ -894,12 +1030,6 @@ namespace ElementalPhenix.Core
             }
             if (onGround)
             {
-                // Jauge de braises pleine : le phénix renaît au lieu de s'éteindre.
-                if (RebirthReady)
-                {
-                    Rebirth();
-                    return;
-                }
                 SetState(GameState.Over);
                 _events |= GameEvents.Swoosh;
             }
@@ -970,6 +1100,11 @@ namespace ElementalPhenix.Core
         internal void ForceEmbers(int embers)
         {
             Embers = embers;
+        }
+
+        internal void ForceFlames(int flames)
+        {
+            Flames = flames;
         }
 
         internal void ForceCharge(int charge)

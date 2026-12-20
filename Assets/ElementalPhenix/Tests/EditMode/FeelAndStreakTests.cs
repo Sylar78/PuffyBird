@@ -10,7 +10,7 @@ namespace ElementalPhenix.Tests
         GameConfig _cfg;
 
         [SetUp]
-        public void SetUp() => _cfg = GameConfig.CreateDefault();
+        public void SetUp() => _cfg = TestConfig.Spec();
 
         GameSimulation NewSim(uint seed = 1)
         {
@@ -49,6 +49,8 @@ namespace ElementalPhenix.Tests
         {
             // Le milieu de l'ouverture est à 39 px des tuyaux : un seuil de 45 px frôle à chaque paire.
             _cfg.NearMissDistance = 45f;
+            // Pas d'obstacle vivant : leur géométrie bouge, aucun frôlement n'y est signalé.
+            _cfg.LivingChance = 0f;
             var sim = NewSim();
             int nearMisses = CountNearMisses(sim, out int pairs);
             Assert.GreaterOrEqual(pairs, 20);

@@ -47,6 +47,8 @@ namespace ElementalPhenix
         ShardView _shardView;
         CurrentView _currentView;
         GuardianView _guardian;
+        ElementLook _elementLook;
+        ElementBodyView _projectileView;
         WakeTrailView _wake;
         WakesView _wakes;
         JourneyMapView _journeyMap;
@@ -126,6 +128,8 @@ namespace ElementalPhenix
             _shardView = new ShardView(world, materials, _space, _sim.Shards.Capacity);
             _currentView = new CurrentView(world, materials, _space, _sim.Currents.Capacity);
             _guardian = new GuardianView(world, materials, _space);
+            _elementLook = new ElementLook(materials);
+            _projectileView = new ElementBodyView(world, _elementLook, _space, _sim.Projectiles.Capacity, _cfg.ProjectileRadius, true, "Projectiles");
             _wake = new WakeTrailView(world, materials);
             _ui = new UiLayer(world, materials, _space);
             _hud = new HudView(_ui, materials);
@@ -139,6 +143,7 @@ namespace ElementalPhenix
             _journeyMap = new JourneyMapView(_ui);
             _menu.JourneyMap = _journeyMap;
             _menu.JourneyCleared = () => Mathf.Min(_prefs.JourneyCleared, _cfg.Journey.Length);
+            _menu.FreeModeUnlocked = () => FreeModeUnlocked;
             _menu.ShardCount = () => _prefs.Shards + _pendingShards;
             if (PrivacyConsentNeeded)
             {
@@ -212,13 +217,13 @@ namespace ElementalPhenix
             bool waitingAd = _continueWait > 0f;
             if (!_menu.IsOpen && !waitingAd)
             {
-                for (int i = 0; i < input.Presses; i++) _sim.Press();
+                for (int i = 0; i < input.Presses; i++) PressGame();
             }
             for (int i = 0; i < input.Taps; i++)
             {
                 var action = _ui.HitTest(_cameraRig.ScreenToLogical(_input.TapPosition(i)));
                 if (action != UiAction.None) OnUiAction(action);
-                else if (!_menu.IsOpen && !waitingAd) _sim.Press();
+                else if (!_menu.IsOpen && !waitingAd) PressGame();
             }
             UpdateContinue(dt);
 
@@ -303,7 +308,9 @@ namespace ElementalPhenix
                     Application.OpenURL(AdServices.PrivacyPolicyUrl);
                     break;
                 case UiAction.PlayDaily:
-                    _sim.StartDaily(DailyChallenge.SeedForDay(Today));
+                    // Verrouillé : le défi attend la fin du 3e monde, la carte du Voyage s'ouvre à la place.
+                    if (FreeModeUnlocked) _sim.StartDaily(DailyChallenge.SeedForDay(Today));
+                    else _menu.Open(MenuScreen.Journey);
                     break;
                 case UiAction.PlayJourney:
                     _menu.Open(MenuScreen.Journey);
@@ -553,6 +560,22 @@ namespace ElementalPhenix
             return IsSkinUnlocked(selected) ? selected : 0;
         }
 
+        /// <summary>
+        /// Le Voyage est le jeu principal : le mode libre (tap sur l'écran titre) et le défi du jour se
+        /// débloquent après <see cref="GameConfig.FreeModeUnlockStage"/> mondes réussis.
+        /// </summary>
+        bool FreeModeUnlocked => _prefs.JourneyCleared >= _cfg.FreeModeUnlockStage;
+
+        /// <summary>
+        /// Tap destiné au jeu. Sur l'écran titre, tant que le mode libre est verrouillé, il ouvre la carte
+        /// du Voyage au lieu de lancer une partie libre.
+        /// </summary>
+        void PressGame()
+        {
+            if (_sim.State == GameState.Title && !_sim.IsFadingOut && !FreeModeUnlocked) _menu.Open(MenuScreen.Journey);
+            else _sim.Press();
+        }
+
         /// <summary>Étape du Voyage proposée sur l'écran titre : la première non réussie, ou la première une fois le Voyage terminé.</summary>
         int NextJourneyStage() => _prefs.JourneyCleared >= _cfg.Journey.Length ? 0 : _prefs.JourneyCleared;
 
@@ -593,7 +616,6 @@ namespace ElementalPhenix
                 _trail.OnNearMiss(_bird.Position);
                 _haptics.Play(HapticKind.Light);
             }
-            if ((events & GameEvents.EmbersFull) != 0) _haptics.Play(HapticKind.Medium);
             if ((events & GameEvents.PowerReady) != 0) _haptics.Play(HapticKind.Light);
             if ((events & GameEvents.ElementPower) != 0)
             {
@@ -607,14 +629,20 @@ namespace ElementalPhenix
                 _trail.OnNearMiss(_bird.Position);
                 _haptics.Play(HapticKind.Medium);
             }
-            if ((events & GameEvents.Rebirth) != 0)
+            if ((events & GameEvents.FlameLost) != 0)
+            {
+                // Une flamme s'éteint : choc, mais la partie continue.
+                _pipes.Hit(_sim.ShieldPipeId);
+                _haptics.Play(HapticKind.Heavy);
+                if (!ReduceFlash) _cameraRig.Shake(0.04f, 0.3f);
+            }
+            if ((events & GameEvents.FlameGained) != 0)
             {
                 _trail.OnMilestone(_bird.Position, Medal.Gold);
-                _trail.OnStar(_bird.Position);
-                _hud.ShowRebirth();
-                _haptics.Play(HapticKind.Heavy);
-                if (!ReduceFlash) _cameraRig.Shake(0.03f, 0.3f);
+                _hud.ShowFlameGained();
+                _haptics.Play(HapticKind.Medium);
             }
+            if ((events & GameEvents.GuardianAttack) != 0) _haptics.Play(HapticKind.Light);
             if ((events & GameEvents.Guardian) != 0)
             {
                 _hud.ShowGuardian();
@@ -732,11 +760,14 @@ namespace ElementalPhenix
             float lightning = _weather.Flash * (ReduceFlash ? 0.2f : 1f);
             _scenery.SetFlash(lightning);
             _lighting.SetFlash(lightning);
-            _pipes.Update(_sim.Pipes, _sim.Config.PipeGap, alpha, dt);
+            // Temps de simulation interpolé, pour que les obstacles vivants bougent sans à-coups.
+            float simTime = _sim.Time - (1f - alpha) * _sim.Config.Step * _sim.TimeScale;
+            _pipes.Update(_sim.Pipes, _sim.Config.PipeGap, _sim.Config, simTime, alpha, dt);
             _stars.Update(_sim.Stars, alpha, _realTime);
             _shardView.Update(_sim.Shards, alpha, _realTime, dt, _bird.Position);
             _currentView.Update(_sim.Currents, alpha, _realTime);
             _guardian.Update(_sim, dt, _realTime);
+            _projectileView.Update(_sim.Projectiles, alpha, _realTime, dt);
             int skin = DisplayedSkin();
             if (skin != _shownSkin)
             {

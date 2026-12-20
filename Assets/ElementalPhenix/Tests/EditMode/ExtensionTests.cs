@@ -9,7 +9,7 @@ namespace ElementalPhenix.Tests
         GameConfig _cfg;
 
         [SetUp]
-        public void SetUp() => _cfg = GameConfig.CreateDefault();
+        public void SetUp() => _cfg = TestConfig.Spec();
 
         GameSimulation NewPlayingSim(uint seed = 1)
         {
@@ -112,6 +112,8 @@ namespace ElementalPhenix.Tests
                 if (p.Kind == PipeKind.BottomOnly) Assert.AreEqual(0f, p.BaseTop);
                 if (p.Kind == PipeKind.TopOnly) Assert.AreEqual(_cfg.GroundY - _cfg.PipeGap, p.BaseTop);
                 if (p.Kind == PipeKind.Pair) Assert.AreEqual(p.GapTop, p.BaseTop);
+                // Première paire d'une nouvelle graine : rien avant elle.
+                if (p.SpacingBefore == 0f) previous = PipeKind.Pair;
                 if (p.Kind != PipeKind.Pair)
                 {
                     singles++;

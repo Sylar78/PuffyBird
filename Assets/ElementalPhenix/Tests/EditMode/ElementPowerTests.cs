@@ -10,7 +10,7 @@ namespace ElementalPhenix.Tests
 
         // Les mécaniques sont testées en mode classique, où elles sont désactivées par défaut.
         [SetUp]
-        public void SetUp() => _cfg = new GameConfig { ElementPowersInClassic = true };
+        public void SetUp() { _cfg = TestConfig.Spec(); _cfg.ElementPowersInClassic = true; }
 
         GameSimulation StartClassic(uint seed, PhoenixElement element)
         {

@@ -71,10 +71,10 @@ namespace ElementalPhenix.Core
         StageCleared = 1 << 12,
         /// <summary>Un éclat d'élément a été ramassé.</summary>
         Shard = 1 << 13,
-        /// <summary>La jauge de braises est pleine : la prochaine chute sera une renaissance.</summary>
-        EmbersFull = 1 << 14,
-        /// <summary>Le phénix renaît de ses cendres : la partie reprend avec le même score.</summary>
-        Rebirth = 1 << 15,
+        /// <summary>Un choc a éteint une flamme du phénix : la partie continue, le phénix est intouchable un instant.</summary>
+        FlameLost = 1 << 14,
+        /// <summary>La jauge de braises est pleine : une flamme se rallume.</summary>
+        FlameGained = 1 << 15,
         /// <summary>Le gardien du monde apparaît (dernières paires d'une étape du Voyage).</summary>
         Guardian = 1 << 16,
         /// <summary>La jauge d'élément est pleine : le pouvoir du phénix se déclenchera à l'approche du prochain obstacle.</summary>
@@ -83,6 +83,8 @@ namespace ElementalPhenix.Core
         ElementPower = 1 << 18,
         /// <summary>Pas de l'ombre : le phénix a touché l'obstacle visé et réapparaît au milieu de l'ouverture.</summary>
         ShadowStep = 1 << 19,
+        /// <summary>Le gardien vient de lancer un projectile.</summary>
+        GuardianAttack = 1 << 20,
     }
 
     public static class Medals

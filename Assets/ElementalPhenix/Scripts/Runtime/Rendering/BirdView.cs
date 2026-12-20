@@ -462,6 +462,9 @@ namespace ElementalPhenix.Rendering
             _squash = Mathf.Max(0f, _squash - deltaTime * 6f);
             float s = Mathf.Sin(_squash * Mathf.PI) * 0.12f;
             _model.localScale = new Vector3(1f - s * 0.5f, 1f + s, 1f - s * 0.5f) * ModelScale;
+            // Flamme perdue : le phénix clignote tant qu'il est intouchable.
+            bool visible = sim.State != GameState.Playing || sim.GraceTime <= 0f || Mathf.Repeat(sim.GraceTime * 10f, 1f) > 0.35f;
+            if (_model.gameObject.activeSelf != visible) _model.gameObject.SetActive(visible);
 
             // Ailes : phase continue calée sur la séquence d'images de la spec, figées à la mort.
             var look = _looks[_skin];
