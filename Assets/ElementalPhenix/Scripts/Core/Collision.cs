@@ -29,6 +29,51 @@ namespace ElementalPhenix.Core
         }
 
         /// <summary>
+        /// Collision entre l'oiseau et une paire, obstacles vivants compris (<see cref="PipePair.Living"/>) :
+        /// même géométrie que <see cref="HitsPipe"/>, avec le haut relevé, balancé ou prolongé par
+        /// l'éclair et le bas reculé. L'ouverture <paramref name="gapTop"/> à <paramref name="gapTop"/> + gap
+        /// reste toujours libre. Partagée par la simulation et le pilote automatique.
+        /// </summary>
+        /// <param name="pipeX">Bord gauche de la paire à cet instant.</param>
+        /// <param name="time">Temps de simulation (balancement, respiration, éclair).</param>
+        public static bool HitsObstacle(float cx, float cy, float radius, in PipePair p, float gapTop, float pipeX, float time, GameConfig cfg)
+        {
+            float gap = p.Gap(cfg);
+            switch (p.Living)
+            {
+                case Living.Swing:
+                {
+                    if (CircleRect(cx, cy, radius, pipeX, gapTop + gap, cfg.PipeWidth, cfg.GroundY)) return true;
+                    // Haut balancé : on ramène l'oiseau dans le repère du haut, tourné autour du pivot.
+                    float px = pipeX + cfg.PipeWidth * 0.5f;
+                    float length = gapTop - cfg.SwingClearance - cfg.SwingPivotY;
+                    float a = p.SwingAngle(time, length, cfg);
+                    float c = (float)System.Math.Cos(a), s = (float)System.Math.Sin(a);
+                    float dx = cx - px, dy = cy - cfg.SwingPivotY;
+                    float lx = dx * c - dy * s;
+                    float ly = dx * s + dy * c;
+                    return CircleRect(lx, ly, radius, -cfg.PipeWidth * 0.5f, -InfiniteHeight, cfg.PipeWidth, InfiniteHeight + length);
+                }
+                case Living.Breathe:
+                {
+                    float b = p.BreatheAt(time, cfg);
+                    return HitsPipe(cx, cy, radius, gapTop - b, pipeX, cfg, PipeKind.Pair, gap + 2f * b);
+                }
+                case Living.Pulse:
+                    if (HitsPipe(cx, cy, radius, gapTop - cfg.PulseLift, pipeX, cfg, PipeKind.Pair, gap + cfg.PulseLift)) return true;
+                    return p.PulseOn(time, cfg)
+                        && CircleRect(cx, cy, radius, pipeX + (cfg.PipeWidth - cfg.PulseBoltWidth) * 0.5f, gapTop - cfg.PulseLift, cfg.PulseBoltWidth, cfg.PulseLift);
+                case Living.Drop:
+                {
+                    float d = p.DropAt(pipeX - cx, cfg);
+                    return HitsPipe(cx, cy, radius, gapTop - d, pipeX, cfg, PipeKind.Pair, gap + d);
+                }
+                default:
+                    return HitsPipe(cx, cy, radius, gapTop, pipeX, cfg, p.Kind, gap);
+            }
+        }
+
+        /// <summary>
         /// Écart entre le bord du cercle et le rectangle (0 s'ils se touchent ou se recouvrent).
         /// </summary>
         public static float CircleRectGap(float cx, float cy, float r, float rx, float ry, float rw, float rh)

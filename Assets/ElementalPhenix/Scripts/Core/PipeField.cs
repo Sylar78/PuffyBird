@@ -13,6 +13,20 @@ namespace ElementalPhenix.Core
         BottomOnly,
     }
 
+    /// <summary>Mouvement d'un obstacle vivant (<see cref="GameConfig.LivingChance"/>), propre au monde.</summary>
+    public enum Living : byte
+    {
+        None,
+        /// <summary>Le haut se balance comme un pendule (lanternes, enseigne, lianes).</summary>
+        Swing,
+        /// <summary>Les deux moitiés reculent et reviennent ensemble (cristaux, nuages, méduses).</summary>
+        Breathe,
+        /// <summary>Le haut est relevé, un éclair le prolonge par intermittence (orage).</summary>
+        Pulse,
+        /// <summary>Le haut attend plus haut et tombe en place à l'approche (rocher, glace).</summary>
+        Drop,
+    }
+
     /// <summary>Une paire de tuyaux (§7.5). X est le bord gauche, chapeau inclus.</summary>
     public struct PipePair
     {
@@ -47,11 +61,49 @@ namespace ElementalPhenix.Core
         public bool Burned;
         /// <summary>Pas de l'ombre armé contre cette paire : au contact, le phénix réapparaît au milieu de l'ouverture.</summary>
         public bool ShadowGuard;
+        /// <summary>Obstacle vivant (<see cref="Core.Living.None"/> : immobile, ou paire mobile).</summary>
+        public Living Living;
+        public float LivingPhase;
         /// <summary>Haut de l'ouverture à cet instant.</summary>
         public float OpeningTop => BaseTop + Shift - Widen * 0.5f;
 
         /// <summary>Hauteur de l'ouverture : <see cref="GameConfig.PipeGap"/>, plus l'élargissement de la lumière.</summary>
         public float Gap(GameConfig cfg) => cfg.PipeGap + Widen;
+
+        /// <summary>Angle du haut balancé (radians, positif = bas vers la droite) ; <paramref name="length"/> : du pivot au bas du haut.</summary>
+        public float SwingAngle(float time, float length, GameConfig cfg)
+        {
+            if (Living != Living.Swing || length <= cfg.SwingAmplitude) return 0f;
+            float max = (float)Math.Asin(cfg.SwingAmplitude / length);
+            return max * (float)Math.Sin(LivingPhase + time * 2.0 * Math.PI / cfg.SwingPeriod);
+        }
+
+        /// <summary>Recul de chaque moitié d'une paire qui respire, en px (0 à <see cref="GameConfig.BreatheAmplitude"/>).</summary>
+        public float BreatheAt(float time, GameConfig cfg)
+        {
+            if (Living != Living.Breathe) return 0f;
+            return cfg.BreatheAmplitude * 0.5f * (1f - (float)Math.Cos(LivingPhase + time * 2.0 * Math.PI / cfg.BreathePeriod));
+        }
+
+        /// <summary>Phase de l'éclair dans [0, 1) : allumé tant qu'elle est sous <see cref="GameConfig.PulseOnRatio"/>.</summary>
+        public float PulsePhase(float time, GameConfig cfg)
+        {
+            double t = time / cfg.PulsePeriod + LivingPhase / (2.0 * Math.PI);
+            return (float)(t - Math.Floor(t));
+        }
+
+        public bool PulseOn(float time, GameConfig cfg) => Living == Living.Pulse && PulsePhase(time, cfg) < cfg.PulseOnRatio;
+
+        /// <summary>Hauteur du haut qui tombe au-dessus de sa place, en px ; <paramref name="distance"/> : bord gauche moins centre du phénix.</summary>
+        public float DropAt(float distance, GameConfig cfg)
+        {
+            if (Living != Living.Drop) return 0f;
+            float k = (distance - (cfg.DropDistance - cfg.DropFall)) / cfg.DropFall;
+            if (k <= 0f) return 0f;
+            if (k >= 1f) return cfg.DropHeight;
+            // Chute accélérée : lente au départ, rapide à l'arrivée.
+            return cfg.DropHeight * (1f - (1f - k) * (1f - k));
+        }
 
         /// <summary>Décalage vertical au temps de simulation <paramref name="time"/> (paires mobiles).</summary>
         public float ShiftAt(float time, GameConfig cfg)

@@ -61,7 +61,7 @@ namespace ElementalPhenix.Audio
         {
             if ((events & GameEvents.Flap) != 0) Play(SoundId.Wing);
             if ((events & GameEvents.Point) != 0) Play(SoundId.Point);
-            if ((events & (GameEvents.Hit | GameEvents.StarShield)) != 0) Play(SoundId.Hit);
+            if ((events & (GameEvents.Hit | GameEvents.StarShield | GameEvents.FlameLost)) != 0) Play(SoundId.Hit);
             if ((events & GameEvents.Die) != 0) Play(SoundId.Die);
             if ((events & GameEvents.Swoosh) != 0) Play(SoundId.Swoosh);
             if ((events & (GameEvents.Star | GameEvents.ElementPower)) != 0) Play(SoundId.Star);
@@ -70,7 +70,7 @@ namespace ElementalPhenix.Audio
             if ((events & (GameEvents.Milestone | GameEvents.StageCleared)) != 0) Play(SoundId.Milestone);
             if ((events & GameEvents.Shard) != 0) Play(SoundId.Shard);
             if ((events & GameEvents.GuardianAttack) != 0) Play(SoundId.Swoosh);
-            if ((events & GameEvents.Rebirth) != 0) Play(SoundId.Rebirth);
+            if ((events & GameEvents.FlameGained) != 0) Play(SoundId.Rebirth);
             if ((events & GameEvents.Guardian) != 0) Play(SoundId.Guardian);
         }
     }

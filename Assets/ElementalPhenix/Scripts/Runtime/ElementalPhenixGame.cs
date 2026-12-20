@@ -616,7 +616,6 @@ namespace ElementalPhenix
                 _trail.OnNearMiss(_bird.Position);
                 _haptics.Play(HapticKind.Light);
             }
-            if ((events & GameEvents.EmbersFull) != 0) _haptics.Play(HapticKind.Medium);
             if ((events & GameEvents.PowerReady) != 0) _haptics.Play(HapticKind.Light);
             if ((events & GameEvents.ElementPower) != 0)
             {
@@ -630,13 +629,18 @@ namespace ElementalPhenix
                 _trail.OnNearMiss(_bird.Position);
                 _haptics.Play(HapticKind.Medium);
             }
-            if ((events & GameEvents.Rebirth) != 0)
+            if ((events & GameEvents.FlameLost) != 0)
+            {
+                // Une flamme s'éteint : choc, mais la partie continue.
+                _pipes.Hit(_sim.ShieldPipeId);
+                _haptics.Play(HapticKind.Heavy);
+                if (!ReduceFlash) _cameraRig.Shake(0.04f, 0.3f);
+            }
+            if ((events & GameEvents.FlameGained) != 0)
             {
                 _trail.OnMilestone(_bird.Position, Medal.Gold);
-                _trail.OnStar(_bird.Position);
-                _hud.ShowRebirth();
-                _haptics.Play(HapticKind.Heavy);
-                if (!ReduceFlash) _cameraRig.Shake(0.03f, 0.3f);
+                _hud.ShowFlameGained();
+                _haptics.Play(HapticKind.Medium);
             }
             if ((events & GameEvents.GuardianAttack) != 0) _haptics.Play(HapticKind.Light);
             if ((events & GameEvents.Guardian) != 0)
@@ -756,7 +760,9 @@ namespace ElementalPhenix
             float lightning = _weather.Flash * (ReduceFlash ? 0.2f : 1f);
             _scenery.SetFlash(lightning);
             _lighting.SetFlash(lightning);
-            _pipes.Update(_sim.Pipes, _sim.Config.PipeGap, alpha, dt);
+            // Temps de simulation interpolé, pour que les obstacles vivants bougent sans à-coups.
+            float simTime = _sim.Time - (1f - alpha) * _sim.Config.Step * _sim.TimeScale;
+            _pipes.Update(_sim.Pipes, _sim.Config.PipeGap, _sim.Config, simTime, alpha, dt);
             _stars.Update(_sim.Stars, alpha, _realTime);
             _shardView.Update(_sim.Shards, alpha, _realTime, dt, _bird.Position);
             _currentView.Update(_sim.Currents, alpha, _realTime);

@@ -102,9 +102,15 @@ namespace ElementalPhenix.Core
         public float ShardMarginTop = 24f;
         public float ShardMarginGround = 30f;
 
-        // Renaissance des cendres (extension) : la jauge de braises se remplit (un point, un éclat) ;
-        // pleine, le phénix renaît une fois par partie au lieu de s'éteindre (hors Voyage).
-        public int RebirthCost = 20;
+        // Flamme du phénix (20/12/2026) : le phénix a plusieurs flammes. Un choc (obstacle, projectile,
+        // sol) en éteint une au lieu de terminer la partie, puis le phénix est intouchable un court
+        // instant ; le choc qui éteint la dernière termine la partie. La jauge de braises se remplit (un
+        // point, un éclat) tant qu'il manque une flamme ; pleine, elle en rallume une. Dans tous les modes.
+        public int MaxFlames = 3;
+        /// <summary>Secondes intouchables après une flamme perdue : obstacles traversés, sol qui fait rebondir.</summary>
+        public float FlameGraceTime = 1.2f;
+        /// <summary>Braises pour rallumer une flamme.</summary>
+        public int FlameEmberCost = 20;
         public int EmbersPerPoint = 1;
         public int EmbersPerShard = 2;
 
@@ -129,6 +135,32 @@ namespace ElementalPhenix.Core
         public float ProjectileRadius = 8f;
         /// <summary>Écart vertical tiré du projectile autour du milieu de l'intervalle.</summary>
         public float ProjectileJitter = 14f;
+
+        // Obstacles vivants (20/12/2026) : à partir de LivingFirstPair, une paire fixe sur deux environ
+        // bouge à la manière de son monde (PipePair.Living). L'ouverture ne descend jamais sous PipeGap :
+        // le haut se balance (Swing), les deux moitiés s'écartent et se resserrent (Breathe), la foudre
+        // s'allume et s'éteint dans le haut (Pulse), ou le haut tombe en place à l'approche (Drop).
+        public int LivingFirstPair = 2;
+        public float LivingChance = 0.5f;
+        /// <summary>Balancement : pivot au-dessus de l'écran (y logique), déplacement du bas du haut en px, période.</summary>
+        public float SwingPivotY = -150f;
+        public float SwingAmplitude = 26f;
+        public float SwingPeriod = 2.2f;
+        /// <summary>Le bas du haut balancé reste à ce nombre de px au-dessus de l'ouverture (l'arc ne la mord pas).</summary>
+        public float SwingClearance = 2f;
+        /// <summary>Respiration : chaque moitié recule jusqu'à BreatheAmplitude px, avec cette période.</summary>
+        public float BreatheAmplitude = 26f;
+        public float BreathePeriod = 2.4f;
+        /// <summary>Foudre : le haut est relevé de PulseLift px ; un éclair large de PulseBoltWidth le prolonge jusqu'à l'ouverture quand il est allumé.</summary>
+        public float PulseLift = 60f;
+        public float PulseBoltWidth = 24f;
+        public float PulsePeriod = 1.6f;
+        /// <summary>Part de la période où l'éclair est allumé.</summary>
+        public float PulseOnRatio = 0.45f;
+        /// <summary>Chute : le haut attend DropHeight px plus haut et tombe quand son bord gauche est à DropDistance px du phénix, en DropFall px de défilement.</summary>
+        public float DropHeight = 120f;
+        public float DropDistance = 160f;
+        public float DropFall = 40f;
 
         /// <summary>Étapes du Voyage à réussir pour débloquer le mode libre et le défi du jour.</summary>
         public int FreeModeUnlockStage = 3;

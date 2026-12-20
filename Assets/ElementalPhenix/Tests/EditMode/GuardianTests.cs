@@ -10,7 +10,7 @@ namespace ElementalPhenix.Tests
         GameConfig _cfg;
 
         [SetUp]
-        public void SetUp() => _cfg = GameConfig.CreateDefault();
+        public void SetUp() => _cfg = TestConfig.Spec();
 
         GameSimulation StartClassic(uint seed, PhoenixElement element = PhoenixElement.None, GameConfig cfg = null)
         {

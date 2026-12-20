@@ -9,7 +9,7 @@ namespace ElementalPhenix.Tests
         GameConfig _cfg;
 
         [SetUp]
-        public void SetUp() => _cfg = GameConfig.CreateDefault();
+        public void SetUp() => _cfg = TestConfig.Spec();
 
         /// <summary>Lance l'étape depuis l'écran titre et attend la fin du fondu (état READY).</summary>
         GameSimulation StartStage(int stage, uint seed, IScoreStorage storage = null)
